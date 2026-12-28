@@ -26,10 +26,6 @@ featuring multi-topology clusters, staged VM provisioning, and hands-on training
 `k8s-node-1.37-golden` base images. See [`k8s-homelab/docs/topologies/README.md`](./k8s-homelab/docs/topologies/README.md)
 for the full overview and topology switching commands.
 
-<!-- markdownlint-disable MD033 -->
-<details>
-<summary>Expand to view Errant topologies, lifecycle commands, and architecture diagrams</summary>
-
 | Topology | Nodes | Subnets & Bridges | Primary Use Cases | Guide & Diagram |
 | :--- | :--- | :--- | :--- | :--- |
 | **`default`** (`preprod`) | 1 Control Plane + 2 Workers | `192.168.56.0/24` (`errbr-56`) | General homelab, CKA/CKS labs, Cilium, Caddy, NFS, Rook-Ceph, iSCSI, upgrades | [Guide](./k8s-homelab/docs/topologies/default.md) · [Diagram](./k8s-homelab/docs/images/default-topology-architecture.jpg) |
@@ -51,9 +47,6 @@ make preprod-multus-up && make preprod-multus-deploy
 # Cleanly switch between topologies without IP/port conflicts
 make preprod-switch-standard   # or preprod-switch-ha / preprod-switch-multus
 ```
-
-</details>
-<!-- markdownlint-enable MD033 -->
 
 ---
 
