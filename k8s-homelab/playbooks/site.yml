@@ -53,6 +53,16 @@
   roles:
     - role: cilium
 
+- name: 5b. Deploy Multus meta-CNI on top of Cilium
+  hosts: control_plane
+  become: true
+  roles:
+    - role: multus
+      when: multus_enabled | default(false) | bool
+  tags:
+    - cni
+    - multus
+
 - name: 6. Deploy Caddy ingress reverse proxy
   hosts: control_plane
   become: true
@@ -92,6 +102,16 @@
     - nfs_csi
     - storage
 
+- name: 8c. Configure external service-host for Multus multi-network labs
+  hosts: service_hosts
+  become: true
+  roles:
+    - role: service_host
+      when: "'service_hosts' in groups and (groups['service_hosts'] | length > 0)"
+  tags:
+    - service_host
+    - multus
+
 - name: 9. Display final cluster status
 
   hosts: control_plane
@@ -126,6 +146,40 @@
         msg: "{{ cluster_pods.stdout_lines }}"
       tags:
         - verify
+
+    - name: Fetch node runtimeHandlers JSON for User Namespaces verification
+      ansible.builtin.command: kubectl get nodes -o json
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: cluster_nodes_json
+      changed_when: false
+      run_once: true
+      when: k8s_userns_enabled | default(true) | bool
+      tags:
+        - verify
+        - userns
+
+    - name: Assert every cluster node reports User Namespaces runtimeHandler support
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.status.runtimeHandlers | default([]))
+            | selectattr('features.userNamespaces', 'defined')
+            | selectattr('features.userNamespaces', 'equalto', true)
+            | list | length > 0
+        fail_msg: >-
+          Node '{{ item.metadata.name }}' does not report any runtimeHandler with
+          features.userNamespaces=true.
+        success_msg: >-
+          Node '{{ item.metadata.name }}' reports features.userNamespaces=true.
+      loop: "{{ ((cluster_nodes_json.stdout | default('{}')) | from_json).get('items', []) }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+      run_once: true
+      when: k8s_userns_enabled | default(true) | bool
+      tags:
+        - verify
+        - userns
 
     - name: Fetch admin.conf to local workstation controller
       ansible.builtin.fetch:

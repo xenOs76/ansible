@@ -1,0 +1,9 @@
+server {
+    listen {{ service_host_listen_ip }}:{{ service_host_http_port }};
+    server_name _;
+
+    location / {
+        default_type text/plain;
+        return 200 "service-host={{ inventory_hostname }} server_ip=$server_addr client_ip=$remote_addr uri=$request_uri\n";
+    }
+}

@@ -2,3 +2,10 @@
 - name: Apply sysctl
   ansible.builtin.command: sysctl --system
   changed_when: false
+
+- name: Restart kubelet if active
+  ansible.builtin.shell: >-
+    if systemctl is-active --quiet kubelet; then
+      systemctl restart kubelet
+    fi
+  changed_when: false

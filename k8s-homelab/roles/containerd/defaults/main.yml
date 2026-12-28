@@ -1,3 +1,8 @@
 ---
 containerd_crictl_timeout: 10
 containerd_crictl_debug: false
+
+# Kubernetes User Namespaces runtime requirements
+containerd_userns_enabled: "{{ k8s_userns_enabled | default(true) }}"
+containerd_userns_min_containerd_version: "{{ k8s_userns_min_containerd_version | default('2.0.0') }}"
+containerd_userns_min_runc_version: "{{ k8s_userns_min_runc_version | default('1.2.0') }}"

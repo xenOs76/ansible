@@ -7,16 +7,6 @@
   tags:
     - k8s_packages
 
-- name: Remove conflicting or legacy Kubernetes keyrings and repository lists
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-    - /etc/apt/sources.list.d/kubernetes.list
-  tags:
-    - k8s_packages
-
 - name: Download Kubernetes repository GPG key
   ansible.builtin.get_url:
     url: "https://pkgs.k8s.io/core:/stable:/{{ k8s_version_major_minor }}/deb/Release.key"
@@ -25,17 +15,27 @@
   tags:
     - k8s_packages
 
-- name: Add Kubernetes apt repository
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.asc] https://pkgs.k8s.io/core:/stable:/{{ k8s_version_major_minor }}/deb/ /"
-    state: present
-    filename: kubernetes
+- name: Configure Kubernetes apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/kubernetes.list
+    content: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.asc] https://pkgs.k8s.io/core:/stable:/{{ k8s_version_major_minor }}/deb/ /\n"
+    owner: root
+    group: root
+    mode: "0644"
   tags:
     - k8s_packages
 
-- name: Install kubeadm, kubelet, and kubectl
+- name: Remove legacy binary Kubernetes keyring
+  ansible.builtin.file:
+    path: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+    state: absent
+  tags:
+    - k8s_packages
+
+- name: Install uidmap, kubeadm, kubelet, and kubectl
   ansible.builtin.apt:
     name:
+      - uidmap
       - "kubeadm={{ k8s_version }}"
       - "kubelet={{ k8s_version }}"
       - "kubectl={{ k8s_version }}"
@@ -68,6 +68,7 @@
     group: root
     mode: "0644"
   notify: Restart kubelet
+  when: not (golden_image_build | default(false) | bool)
   tags:
     - k8s_packages
     - kubelet
@@ -87,7 +88,7 @@
   ansible.builtin.systemd:
     name: kubelet
     enabled: true
-    state: started
+    state: "{{ omit if (golden_image_build | default(false) | bool) else 'started' }}"
   tags:
     - k8s_packages
     - kubelet

@@ -5,27 +5,7 @@
     cks_lab_hadolint_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'x86_64' }}"
     cks_lab_kubesec_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
     cks_lab_cosign_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
-  tags:
-    - cks_lab
-    - tools
-
-- name: Check if kube-bench is installed
-  ansible.builtin.stat:
-    path: /usr/local/bin/kube-bench
-  register: cks_lab_kube_bench_stat
-  tags:
-    - cks_lab
-    - tools
-
-- name: Install kube-bench from official release deb package
-  ansible.builtin.apt:
-    deb: >-
-      {{
-        'https://github.com/aquasecurity/kube-bench/releases/download/v' ~ cks_lab_kube_bench_version ~
-        '/kube-bench_' ~ cks_lab_kube_bench_version ~ '_linux_' ~ cks_lab_deb_arch ~ '.deb'
-      }}
-    state: present
-  when: not cks_lab_kube_bench_stat.stat.exists
+    cks_lab_bom_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
   tags:
     - cks_lab
     - tools
@@ -66,61 +46,94 @@
     - cks_lab
     - tools
 
-- name: Check if hadolint is installed
-  ansible.builtin.stat:
-    path: /usr/local/bin/hadolint
-  register: cks_lab_hadolint_stat
+- name: Check installed hadolint version
+  ansible.builtin.command: hadolint --version
+  register: cks_lab_hadolint_check
+  failed_when: false
+  changed_when: false
   tags:
     - cks_lab
     - tools
 
-- name: Install hadolint CLI binary
+- name: Install or upgrade hadolint CLI binary
   ansible.builtin.get_url:
     url: >-
-      https://github.com/hadolint/hadolint/releases/download/v{{ cks_lab_hadolint_version }}/hadolint-Linux-{{ cks_lab_hadolint_arch }}
+      https://github.com/hadolint/hadolint/releases/download/v{{ cks_lab_hadolint_version }}/hadolint-linux-{{ cks_lab_hadolint_arch }}
     dest: /usr/local/bin/hadolint
     mode: "0755"
-  when: not cks_lab_hadolint_stat.stat.exists
+    force: true
+  when: >-
+    (cks_lab_hadolint_check.rc != 0) or
+    (cks_lab_hadolint_version not in cks_lab_hadolint_check.stdout)
   tags:
     - cks_lab
     - tools
 
-- name: Check if kubesec is installed
-  ansible.builtin.stat:
-    path: /usr/local/bin/kubesec
-  register: cks_lab_kubesec_stat
+- name: Check installed kubesec version
+  ansible.builtin.command: kubesec version
+  register: cks_lab_kubesec_check
+  failed_when: false
+  changed_when: false
   tags:
     - cks_lab
     - tools
 
-- name: Install kubesec CLI binary
+- name: Install or upgrade kubesec CLI binary
   ansible.builtin.unarchive:
     src: >-
       https://github.com/controlplaneio/kubesec/releases/download/v{{ cks_lab_kubesec_version }}/kubesec_linux_{{ cks_lab_kubesec_arch }}.tar.gz
     dest: /usr/local/bin
     remote_src: true
     mode: "0755"
-    creates: /usr/local/bin/kubesec
-  when: not cks_lab_kubesec_stat.stat.exists
+  when: >-
+    (cks_lab_kubesec_check.rc != 0) or
+    (cks_lab_kubesec_version not in cks_lab_kubesec_check.stdout)
   tags:
     - cks_lab
     - tools
 
-- name: Check if cosign is installed
-  ansible.builtin.stat:
-    path: /usr/local/bin/cosign
-  register: cks_lab_cosign_stat
+- name: Check installed cosign version
+  ansible.builtin.command: cosign version
+  register: cks_lab_cosign_check
+  failed_when: false
+  changed_when: false
   tags:
     - cks_lab
     - tools
 
-- name: Install cosign CLI binary
+- name: Install or upgrade cosign CLI binary
   ansible.builtin.get_url:
     url: >-
       https://github.com/sigstore/cosign/releases/download/v{{ cks_lab_cosign_version }}/cosign-linux-{{ cks_lab_cosign_arch }}
     dest: /usr/local/bin/cosign
     mode: "0755"
-  when: not cks_lab_cosign_stat.stat.exists
+    force: true
+  when: >-
+    (cks_lab_cosign_check.rc != 0) or
+    (cks_lab_cosign_version not in cks_lab_cosign_check.stdout)
+  tags:
+    - cks_lab
+    - tools
+
+- name: Check installed bom version
+  ansible.builtin.command: bom version
+  register: cks_lab_bom_check
+  failed_when: false
+  changed_when: false
+  tags:
+    - cks_lab
+    - tools
+
+- name: Install or upgrade bom CLI binary
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/kubernetes-sigs/bom/releases/download/v{{ cks_lab_bom_version }}/bom-{{ cks_lab_bom_arch }}-linux
+    dest: /usr/local/bin/bom
+    mode: "0755"
+    force: true
+  when: >-
+    (cks_lab_bom_check.rc != 0) or
+    (cks_lab_bom_version not in cks_lab_bom_check.stdout)
   tags:
     - cks_lab
     - tools
@@ -138,15 +151,16 @@
     - cks_lab
     - tools
 
-- name: Check if kube-linter is installed
-  ansible.builtin.stat:
-    path: /usr/local/bin/kube-linter
-  register: cks_lab_kube_linter_stat
+- name: Check installed kube-linter version
+  ansible.builtin.command: kube-linter version
+  register: cks_lab_kube_linter_check
+  failed_when: false
+  changed_when: false
   tags:
     - cks_lab
     - tools
 
-- name: Install kube-linter CLI binary
+- name: Install or upgrade kube-linter CLI binary
   ansible.builtin.unarchive:
     src: >-
       {{
@@ -156,8 +170,9 @@
     dest: /usr/local/bin
     remote_src: true
     mode: "0755"
-    creates: /usr/local/bin/kube-linter
-  when: not cks_lab_kube_linter_stat.stat.exists
+  when: >-
+    (cks_lab_kube_linter_check.rc != 0) or
+    (cks_lab_kube_linter_version not in cks_lab_kube_linter_check.stdout)
   tags:
     - cks_lab
     - tools
@@ -173,6 +188,7 @@
     - {name: "kubesec", cmd: "kubesec version"}
     - {name: "kube-linter", cmd: "kube-linter version"}
     - {name: "cosign", cmd: "cosign version"}
+    - {name: "bom", cmd: "bom version"}
   tags:
     - cks_lab
     - tools

@@ -64,6 +64,10 @@ elif [[ "${ENV}" == "preprod-ha" ]]; then
   DEFAULT_CTX="k8s-homelab-preprod-ha"
   DEFAULT_CLUSTER="k8s-homelab-preprod-ha"
   DEFAULT_USER="k8s-homelab-preprod-ha-admin"
+elif [[ "${ENV}" == "preprod-multus" ]]; then
+  DEFAULT_CTX="k8s-homelab-preprod-multus"
+  DEFAULT_CLUSTER="k8s-homelab-preprod-multus"
+  DEFAULT_USER="k8s-homelab-preprod-multus-admin"
 else
   DEFAULT_CTX="k8s-homelab"
   DEFAULT_CLUSTER="k8s-homelab"
@@ -132,7 +136,7 @@ echo "${BOLD}${CYAN}[sync-kubeconfig]${RESET} Synchronizing '${ENV}' Kubernetes 
 
 # 1. Locate or fetch admin.conf
 SRC_CONF="${TMP_DIR}/source-admin.conf"
-if [[ "${ENV}" == "preprod" || "${ENV}" == "preprod-ha" ]]; then
+if [[ "${ENV}" == "preprod" || "${ENV}" == "preprod-ha" || "${ENV}" == "preprod-multus" ]]; then
   PRIMARY_CP="kube-control-plane"
   if [[ "${ENV}" == "preprod-ha" ]] || [[ -f "${BASE_DIR}/.topology" && "$(<"${BASE_DIR}/.topology")" == "ha" ]]; then
     PRIMARY_CP="kube-cp-1"

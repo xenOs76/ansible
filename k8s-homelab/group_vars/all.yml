@@ -2,11 +2,11 @@
 # Playbook suite version
 playbook_version: "2.0.0"
 
-# Kubernetes versions and repositories (Base: v1.36, Target Upgrade: v1.37)
-k8s_version: "1.36.0-1.1"
-k8s_version_major_minor: "v1.36"
-k8s_upgrade_target_version: "1.37.0-1.1"
-k8s_upgrade_target_version_major_minor: "v1.37"
+# Kubernetes versions and repositories (Base: v1.37, Target Upgrade: v1.38)
+k8s_version: "1.37.0-1.1"
+k8s_version_major_minor: "v1.37"
+k8s_upgrade_target_version: "1.38.0-1.1"
+k8s_upgrade_target_version_major_minor: "v1.38"
 
 # High-Availability Control Plane endpoint settings
 ha_control_plane_enabled: false
@@ -28,13 +28,27 @@ container_runtime: "containerd"
 cri_socket: "unix:///run/containerd/containerd.sock"
 cni_plugins_version: "v1.6.0"
 
-# CNI (Cilium)
+# Kubernetes User Namespaces (GA in v1.36)
+k8s_userns_enabled: true
+k8s_userns_min_kernel_version: "6.3"
+k8s_userns_min_containerd_version: "2.0.0"
+k8s_userns_min_runc_version: "1.2.0"
+k8s_userns_max_user_namespaces: 65536
+k8s_userns_subid_user: "kubelet"
+k8s_userns_subid_start: 1048576
+k8s_userns_subid_count: 16777216
+k8s_userns_ids_per_pod: 65536
+
+# CNI (Cilium & Multus)
 cni_type: "cilium"
 cilium_cli_version: "v0.20.3"
 cilium_chart_version: "1.20.4"
 cilium_hubble_cli_version: "v1.20.4"
 cilium_gateway_api_crd_version: "v1.6.3"
+cilium_cni_exclusive: true
 cilium_install_extra_args: ""
+multus_enabled: false
+multus_version: "v4.2.4"
 cilium_kube_proxy_replacement: true
 cilium_ingress_enabled: true
 cilium_ingress_default: true
@@ -42,14 +56,35 @@ cilium_ingress_service_type: "NodePort"
 cilium_ingress_http_port: 31080
 cilium_ingress_https_port: 31443
 cilium_gateway_api_enabled: true
+cilium_gateway_api_host_network: false
+cilium_gateway_shared_enabled: true
+cilium_gateway_shared_name: "shared-gateway"
+cilium_gateway_shared_namespace: "kube-public"
+cilium_gateway_shared_tls_secret: "shared-gateway-tls"
+cilium_gateway_shared_tls_cn: "*.k8s.os76.xyz"
+cilium_gateway_shared_tls_san: "DNS:*.k8s.os76.xyz,DNS:*.k8s-pre.os76.xyz,DNS:*.example.local,DNS:localhost"
 cilium_gateway_http_nodeport: 30080
 cilium_gateway_https_nodeport: 30443
 cilium_gateway_tls_nodeport: 30445
+cilium_mutual_auth_enabled: true
+cilium_mutual_auth_spire_install_enabled: true
+cilium_mutual_auth_spire_namespace: "cilium-spire"
+cilium_mutual_auth_spire_storage_enabled: false
+cilium_mutual_auth_spire_storage_class: ""
+cilium_mutual_auth_spire_storage_size: "1Gi"
+# Transparent encryption is kept disabled by default for CKS lab exercises (enabled in group_vars/prod.yml)
+cilium_encryption_enabled: false
+cilium_encryption_type: "wireguard"
 
 # User config for kubeconfig setup
 cluster_admin_users:
   - root
   - "{{ ansible_user | default('vagrant') }}"
+
+# Inter-node /etc/hosts and passwordless SSH across cluster nodes (disabled in prod.yml)
+common_inter_node_ssh_enabled: true
+common_inter_node_ssh_user: "{{ ansible_user | default('vagrant') }}"
+common_inter_node_ssh_key_path: "/home/{{ common_inter_node_ssh_user }}/.ssh/id_ed25519_k8s_cluster"
 
 # Default system editor configuration
 default_editor: "vim"
@@ -63,8 +98,10 @@ os76_apt_packages:
   - https-wrench
 
 # Control plane bootstrap tooling (Helm, k9s, etcdctl, etcdutl, glow, krew, cyclonus)
-k9s_version: "v0.51.0"
+k9s_version: "v0.60.0"
 k9s_skin: "nord"
+etcd_version: "v3.6.8"
+glow_version: "3.1.0"
 helm_apt_repo: "deb [signed-by=/etc/apt/keyrings/helm.gpg] https://packages.buildkite.com/helm-linux/helm-debian/any/ any main"
 helm_apt_key_url: "https://packages.buildkite.com/helm-linux/helm-debian/gpgkey"
 helm_apt_key_fingerprint: "DDF78C3E6EBB2D2CC223C95C62BA89D07698DBC6"  # gitleaks:allow

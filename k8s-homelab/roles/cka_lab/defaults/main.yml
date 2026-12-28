@@ -1,7 +1,8 @@
 ---
 # Scenario toggles
 cka_lab_scenario_motd_enabled: true
-cka_lab_scenario_inter_node_ssh_enabled: true
+# Handled cluster-wide by roles/common/tasks/inter_node_ssh.yml (via playbooks/cka_lab.yml & site.yml)
+cka_lab_scenario_inter_node_ssh_enabled: false
 cka_lab_scenario_user_rbac_enabled: true
 cka_lab_scenario_chaos_troubleshooting_enabled: false
 
@@ -16,7 +17,7 @@ cka_lab_git_version: "main"
 
 # Scenario: inter_node_ssh (Inter-Node DNS Resolution & Passwordless SSH for CKA Drills)
 cka_lab_inter_node_ssh_user: "{{ ansible_user | default('vagrant') }}"
-cka_lab_inter_node_ssh_key_path: "/home/{{ cka_lab_inter_node_ssh_user }}/.ssh/id_ed25519"
+cka_lab_inter_node_ssh_key_path: "/home/{{ cka_lab_inter_node_ssh_user }}/.ssh/id_ed25519_cka_cluster"
 
 # Scenario: motd (CKA Initial Steps Reminder Announcement)
 cka_lab_motd_user: "{{ ansible_user | default('vagrant') }}"

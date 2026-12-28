@@ -9,21 +9,18 @@
     - ha
     - ha_control_plane
 
-- name: Prepare CKA Inter-Node Resolution
+- name: Prepare CKA Inter-Node Resolution and Passwordless SSH
   hosts: k8s_cluster
   become: true
   tasks:
-    - name: Ensure all Kubernetes cluster nodes are in /etc/hosts for CKA training
-      ansible.builtin.lineinfile:
-        path: /etc/hosts
-        regexp: '^.*(\s+){{ item }}(\s*)$'
-        line: "{{ hostvars[item]['node_ip'] | default(hostvars[item]['ansible_host']) }} {{ item }}"
-        state: present
-      loop: "{{ groups['k8s_cluster'] }}"
-      when: groups['k8s_cluster'] is defined
+    - name: Include inter-node SSH setup from common role
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: inter_node_ssh.yml
   tags:
     - cka_lab
     - training
+    - inter_node_ssh
     - cka_ssh
 
 - name: Deploy CKA Training Lab Scenarios and Tooling

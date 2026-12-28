@@ -3,25 +3,35 @@ version: "1"
 project: k8s-homelab
 
 defaults:
-  image: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
+  image: ubuntu-26.04-golden
   image_alias: "ubuntu-26.04"
   driver: libvirt
   storage_pool: vmstore
-  # Graceful ACPI shutdown timeout before disk snapshots (default: 180s; k8s/NFS nodes may need longer)
-  shutdown_timeout: "10m"
-  snapshot_mode: disk
+  # Sub-second online external disk-only snapshots with qemu-guest-agent quiesce (no reboot)
+  snapshot_mode: disk-live
   memory_mb: 2048
   cpus: 2
   root_disk_size: "25G"
   ssh:
     user: vagrant
-  synced_folders:
-    - source: "."
-      target: "/errant"
-      type: virtiofs
-    - source: "."
-      target: "/vagrant"
-      type: virtiofs
+
+images:
+  ubuntu-26.04-golden:
+    builder: libvirt
+    source: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
+    inline: |
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -y
+      apt-get upgrade -y
+      apt-get clean -y
+
+  k8s-node-1.37-golden:
+    builder: libvirt
+    source: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
+    playbook: playbooks/golden_k8s_node.yml
+    extra_vars:
+      k8s_version: "1.37.0-1.1"
+      k8s_version_major_minor: "v1.37"
 
 network:
   mode: private
@@ -32,6 +42,7 @@ network:
 profiles:
   control-plane:
     role: control-plane
+    image: k8s-node-1.37-golden
     memory_mb: 4096
     cpus: 2
     disks:
@@ -58,30 +69,28 @@ profiles:
       - type: shell
         inline: chmod +x /home/vagrant/*.sh && chown vagrant:vagrant /home/vagrant/*.sh
       - type: shell
-        script: scripts/common.sh
-        env:
-          K8S_VERSION: "1.36.0-1.1"
-      - type: shell
         script: scripts/control-plane-tools.sh
         env:
-          K9S_VERSION: "v0.51.0"
-          ETCD_VERSION: "v3.5.16"
+          K9S_VERSION: "v0.60.0"
+          ETCD_VERSION: "v3.7.5"
+          GLOW_VERSION: "3.1.0"
           KREW_VERSION: "v0.5.0"
           CYCLONUS_VERSION: "v0.2.1"
 
   worker:
     role: worker
+    image: k8s-node-1.37-golden
     memory_mb: 2048
     cpus: 2
-    provision:
-      - type: shell
-        script: scripts/common.sh
-        env:
-          K8S_VERSION: "1.36.0-1.1"
+
+  service-host:
+    role: service-host
+    memory_mb: 2048
+    cpus: 2
 
 topologies:
-  standard:
-    description: "Standard cluster: 1 Control Plane + 2 Workers"
+  default:
+    description: "Default cluster: 1 Control Plane + 2 Workers"
     nodes:
       - name: kube-control-plane
         profile: control-plane
@@ -112,12 +121,13 @@ topologies:
         ip: 192.168.56.21
     steps:
       - name: preprod-ha-up
-        description: Configure HA control plane (make preprod-ha-up)
+        description: Configure HA control plane and inter-node SSH (make preprod-ha-up)
         provision:
           - type: local
             dir: .
             inline: |
               set -e
+              VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p inter_node_ssh.yml
               VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p ha_control_plane.yml
               VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-ha --best-effort || true
       - name: preprod-ha-deploy
@@ -127,14 +137,62 @@ topologies:
             dir: .
             inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p site.yml
 
+  multus:
+    description: "Multus multi-network cluster: 1 Control Plane + 1 Worker + 1 Service Host on main and service subnets"
+    networks:
+      main:
+        mode: private
+        subnet: "192.168.56.0/24"
+        bridge: "errbr-56"
+        dhcp: true
+      service:
+        mode: private
+        subnet: "192.168.58.0/24"
+        bridge: "errbr-58"
+        dhcp: true
+    nodes:
+      - name: kube-control-plane
+        profile: control-plane
+        interfaces:
+          - network: main
+            ip: 192.168.56.10
+          - network: service
+            ip: 192.168.58.10
+
+      - name: kube-worker-1
+        profile: worker
+        memory_mb: 4096
+        interfaces:
+          - network: main
+            ip: 192.168.56.21
+          - network: service
+            ip: 192.168.58.21
+
+      - name: service-host
+        profile: service-host
+        interfaces:
+          - network: main
+            ip: 192.168.56.30
+          - network: service
+            ip: 192.168.58.30
+    steps:
+      - name: preprod-multus-up
+        description: Configure inter-node SSH and sync kubeconfig for Multus topology
+        provision:
+          - type: local
+            dir: .
+            inline: |
+              set -e
+              VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p inter_node_ssh.yml
+              VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-multus --best-effort || true
+      - name: preprod-multus-deploy
+        description: Deploy Kubernetes cluster on Multus topology
+        provision:
+          - type: local
+            dir: .
+            inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p site.yml
+
 global_provision:
-  - type: shell
-    when: once
-    inline: |
-      export DEBIAN_FRONTEND=noninteractive
-      apt-get update -y
-      apt-get upgrade -y
-      apt-get clean -y
   - type: shell
     when: always
     inline: |
@@ -143,12 +201,13 @@ global_provision:
 
 steps:
   - name: preprod-up
-    description: Configure NFS server and sync kubeconfig (make preprod-up)
+    description: Configure inter-node SSH, NFS server, and sync kubeconfig (make preprod-up)
     provision:
       - type: local
         dir: .
         inline: |
           set -e
+          VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p inter_node_ssh.yml
           VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p nfs.yml
           VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod --best-effort || true
   - name: preprod-deploy
@@ -157,9 +216,3 @@ steps:
       - type: local
         dir: .
         inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p site.yml
-  - name: preprod-cks-lab
-    description: Deploy CKS training lab scenarios (make preprod-cks-lab)
-    provision:
-      - type: local
-        dir: .
-        inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p cks_lab.yml

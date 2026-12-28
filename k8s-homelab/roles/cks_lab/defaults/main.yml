@@ -22,7 +22,7 @@ cks_lab_hubble_ui_enabled: false
 cks_lab_trivy_operator_namespace: "trivy-system"
 cks_lab_trivy_operator_release_name: "trivy-operator"
 cks_lab_trivy_operator_helm_repo: "https://aquasecurity.github.io/helm-charts/"
-cks_lab_trivy_operator_chart_version: "0.38.1"
+cks_lab_trivy_operator_chart_version: "0.39.0"
 cks_lab_trivy_operator_scan_concurrent_limit: 2
 cks_lab_trivy_operator_client_server_enabled: true
 cks_lab_trivy_operator_db_storage_size: "5Gi"
@@ -53,11 +53,12 @@ cks_lab_apparmor_profiles_dir: "/etc/apparmor.d"
 cks_lab_seccomp_profiles_dir: "/var/lib/kubelet/seccomp/profiles"
 
 # Tooling versions and download definitions
-cks_lab_kube_bench_version: "0.16.0"
-cks_lab_hadolint_version: "2.12.0"
-cks_lab_kubesec_version: "2.14.2"
-cks_lab_kube_linter_version: "0.7.1"
-cks_lab_cosign_version: "2.4.3"
+cks_lab_kube_bench_version: "0.17.0"
+cks_lab_hadolint_version: "2.16.1"
+cks_lab_kubesec_version: "2.15.0"
+cks_lab_kube_linter_version: "0.8.3"
+cks_lab_cosign_version: "3.1.6"
+cks_lab_bom_version: "0.8.0"
 cks_lab_gvisor_arch: "{{ 'aarch64' if ansible_architecture == 'aarch64' else 'x86_64' }}"
 
 # Control-plane security lab directories

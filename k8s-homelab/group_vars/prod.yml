@@ -10,3 +10,10 @@ k8s_user_name: "k8s-homelab-admin"
 # Rook Ceph prod storage configuration (to be defined when disk layout is decided)
 rook_ceph_storage_node: "{{ (groups['control_plane'] | default(['k8s-cp-01']))[0] }}"
 rook_ceph_devices: []
+
+# Cilium transparent encryption (WireGuard paired with SPIRE mutual authentication)
+cilium_encryption_enabled: true
+cilium_encryption_type: "wireguard"
+
+# Disable shared inter-node SSH private key distribution in production
+common_inter_node_ssh_enabled: false

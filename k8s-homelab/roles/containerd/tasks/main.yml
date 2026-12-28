@@ -67,9 +67,20 @@
     - cri
     - containerd
 
-- name: Generate default containerd config if missing
+- name: Read existing /etc/containerd/config.toml
+  ansible.builtin.slurp:
+    src: /etc/containerd/config.toml
+  register: containerd_existing_config_slurp
+  when: containerd_config_stat.stat.exists
+  tags:
+    - cri
+    - containerd
+
+- name: Generate default containerd config if missing or missing CRI v1 runtime plugin
   ansible.builtin.shell: containerd config default > /etc/containerd/config.toml
-  when: not containerd_config_stat.stat.exists
+  when: >-
+    not containerd_config_stat.stat.exists or
+    'io.containerd.cri.v1.runtime' not in (containerd_existing_config_slurp.content | b64decode)
   changed_when: true
   notify: Restart containerd
   tags:
@@ -130,3 +141,140 @@
     - cri
     - containerd
     - crictl
+
+- name: Flush handlers before validating containerd User Namespaces capabilities
+  ansible.builtin.meta: flush_handlers
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Query installed containerd version
+  ansible.builtin.command: containerd --version
+  register: containerd_version_raw
+  changed_when: false
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Assert containerd meets minimum version for Kubernetes User Namespaces
+  ansible.builtin.assert:
+    that:
+      - containerd_parsed_version is string
+      - containerd_parsed_version is version(containerd_userns_min_containerd_version, '>=')
+    fail_msg: >-
+      containerd version '{{ containerd_version_raw.stdout }}' does not meet the minimum
+      {{ containerd_userns_min_containerd_version }} required for Kubernetes User Namespaces.
+    success_msg: >-
+      containerd {{ containerd_parsed_version }} satisfies Kubernetes User Namespaces requirement
+      (>= {{ containerd_userns_min_containerd_version }}).
+  vars:
+    containerd_parsed_version: >-
+      {{ (containerd_version_raw.stdout | regex_search('v?([0-9]+\.[0-9]+\.[0-9]+)', '\1') | default([''], true)) | first }}
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Query installed runc version
+  ansible.builtin.command: runc --version
+  register: containerd_runc_version_raw
+  changed_when: false
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Assert runc meets minimum version for Kubernetes User Namespaces
+  ansible.builtin.assert:
+    that:
+      - containerd_runc_parsed_version is string
+      - containerd_runc_parsed_version is version(containerd_userns_min_runc_version, '>=')
+    fail_msg: >-
+      runc version '{{ containerd_runc_version_raw.stdout_lines | first | default('') }}' does not meet the minimum
+      {{ containerd_userns_min_runc_version }} required for Kubernetes User Namespaces.
+    success_msg: >-
+      runc {{ containerd_runc_parsed_version }} satisfies Kubernetes User Namespaces requirement
+      (>= {{ containerd_userns_min_runc_version }}).
+  vars:
+    containerd_runc_parsed_version: >-
+      {{ (containerd_runc_version_raw.stdout | regex_search('runc version ([0-9]+\.[0-9]+\.[0-9]+)', '\1') | default([''], true)) | first }}
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Read /etc/containerd/config.toml to verify Config Version 3 and SystemdCgroup
+  ansible.builtin.slurp:
+    src: /etc/containerd/config.toml
+  register: containerd_config_slurp
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Assert containerd config.toml uses CRI v1 runtime plugin with SystemdCgroup enabled
+  ansible.builtin.assert:
+    that:
+      - "'io.containerd.cri.v1.runtime' in containerd_config_text"
+      - "containerd_config_text is search('SystemdCgroup\\s*=\\s*true')"
+    fail_msg: >-
+      /etc/containerd/config.toml must use containerd 2.x Config Version 3 ('io.containerd.cri.v1.runtime')
+      with 'SystemdCgroup = true' for Kubernetes User Namespaces.
+  vars:
+    containerd_config_text: "{{ containerd_config_slurp.content | b64decode }}"
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Check if crictl is available for CRI runtime handler capability probe
+  ansible.builtin.command: which crictl
+  register: containerd_crictl_bin
+  changed_when: false
+  failed_when: false
+  when: containerd_userns_enabled | default(true) | bool
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Query CRI runtime handler capabilities via crictl info
+  ansible.builtin.command: crictl info
+  register: containerd_crictl_info
+  changed_when: false
+  when:
+    - containerd_userns_enabled | default(true) | bool
+    - containerd_crictl_bin.rc == 0
+  tags:
+    - cri
+    - containerd
+    - userns
+
+- name: Assert containerd CRI runtime handler reports user_namespaces support
+  ansible.builtin.assert:
+    that:
+      - >-
+        ((containerd_crictl_info.stdout | from_json).runtimeHandlers | default([]))
+        | selectattr('features.user_namespaces', 'defined')
+        | selectattr('features.user_namespaces', 'equalto', true)
+        | list | length > 0
+    fail_msg: >-
+      crictl info did not report any runtimeHandler with features.user_namespaces=true.
+    success_msg: >-
+      containerd CRI runtime handler reports user_namespaces=true.
+  when:
+    - containerd_userns_enabled | default(true) | bool
+    - containerd_crictl_bin.rc == 0
+  tags:
+    - cri
+    - containerd
+    - userns

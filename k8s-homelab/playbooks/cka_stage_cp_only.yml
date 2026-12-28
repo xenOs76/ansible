@@ -29,6 +29,8 @@
   become: true
   roles:
     - role: cilium
+      vars:
+        cilium_mutual_auth_enabled: false
 
 - name: 4. Synchronize Kubernetes credentials to local workstation
   hosts: control_plane

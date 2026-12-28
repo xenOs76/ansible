@@ -1,4 +1,33 @@
 ---
+- name: Prepare CKS Inter-Node Resolution and Passwordless SSH
+  hosts: k8s_cluster
+  become: true
+  tasks:
+    - name: Include inter-node SSH setup from common role
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: inter_node_ssh.yml
+      when: common_inter_node_ssh_enabled | default(true) | bool
+  tags:
+    - cks_lab
+    - cka_ssh
+    - inter_node_ssh
+    - training
+
+- name: Install kube-bench on All Cluster Nodes
+  hosts: k8s_cluster
+  become: true
+  tasks:
+    - name: Include kube-bench installation from cks_lab
+      ansible.builtin.include_role:
+        name: cks_lab
+        tasks_from: install_kube_bench.yml
+  tags:
+    - cks_lab
+    - tools
+    - kube_bench
+    - training
+
 - name: Deploy CKS Training Lab Scenarios
   hosts: control_plane
   become: true

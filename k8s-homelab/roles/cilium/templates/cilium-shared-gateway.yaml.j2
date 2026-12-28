@@ -1,0 +1,28 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ cilium_gateway_shared_name }}
+  namespace: {{ cilium_gateway_shared_namespace }}
+  labels:
+    app.kubernetes.io/part-of: cilium
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: {{ cilium_gateway_http_nodeport }}
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      protocol: HTTPS
+      port: {{ cilium_gateway_https_nodeport }}
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ cilium_gateway_shared_tls_secret }}
+

@@ -42,6 +42,7 @@ Specialist (CKS) Study Guide* and the Linux Foundation / CNCF CKS Curriculum.
   - `hadolint` (`v2.12.0`): Dockerfile static linter.
   - `kubesec` (`v2.14.2`): Kubernetes manifest security analyzer.
   - `cosign` (`v2.4.3`): Sigstore container image signing and verification CLI.
+  - `bom` (`v0.8.0`): Kubernetes SIG Release SPDX SBOM generator CLI.
 
 ### Scenario 2: CIS Benchmark Scanning & Remediation (`cis_bench`)
 

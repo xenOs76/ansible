@@ -1,0 +1,14 @@
+---
+- name: Configure Inter-Node /etc/hosts and Passwordless SSH
+  hosts: k8s_cluster
+  become: true
+  tasks:
+    - name: Include inter-node SSH setup from common role
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: inter_node_ssh.yml
+      when: common_inter_node_ssh_enabled | default(true) | bool
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh

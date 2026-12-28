@@ -1,0 +1,60 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: userns-test-config
+  labels:
+    app.kubernetes.io/part-of: k8s-homelab-validation
+    validation.os76.xyz/feature: user-namespaces
+data:
+  check.txt: "idmap-mount-ok"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: userns-volumes-test
+  labels:
+    app.kubernetes.io/part-of: k8s-homelab-validation
+    validation.os76.xyz/feature: user-namespaces
+spec:
+  hostUsers: false
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 2000
+    supplementalGroupsPolicy: Strict
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "echo writable > /work/probe && cat /config/check.txt && sleep 3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      volumeMounts:
+        - name: config-vol
+          mountPath: /config
+          readOnly: true
+        - name: work-vol
+          mountPath: /work
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+  volumes:
+    - name: config-vol
+      configMap:
+        name: userns-test-config
+    - name: work-vol
+      emptyDir:
+        medium: Memory
+        sizeLimit: 8Mi

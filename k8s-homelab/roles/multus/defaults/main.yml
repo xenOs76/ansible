@@ -1,0 +1,12 @@
+---
+multus_version: "v4.2.4"
+multus_manifest_url: >-
+  https://raw.githubusercontent.com/k8snetworkplumbingwg/multus-cni/{{ multus_version }}/deployments/multus-daemonset-thick.yml
+multus_wait_duration: "300s"
+multus_required_cni_bins:
+  - bridge
+  - macvlan
+  - ipvlan
+  - host-local
+  - bandwidth
+  - tuning

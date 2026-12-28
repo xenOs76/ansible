@@ -98,7 +98,29 @@
     {% endif %}
     {% if cilium_gateway_api_enabled | bool %}
     --set gatewayAPI.enabled=true
+    --set gatewayAPI.hostNetwork.enabled={{ 'true' if (cilium_gateway_api_host_network | bool) else 'false' }}
     {% endif %}
+    {% if cilium_mutual_auth_enabled | bool %}
+    --set authentication.enabled=true
+    --set authentication.mutual.spire.enabled=true
+    --set authentication.mutual.spire.install.enabled={{ 'true' if (cilium_mutual_auth_spire_install_enabled | bool) else 'false' }}
+    {% if cilium_mutual_auth_spire_install_enabled | bool %}
+    --set authentication.mutual.spire.install.namespace={{ cilium_mutual_auth_spire_namespace }}
+    --set authentication.mutual.spire.install.server.securityContext.runAsUser={{ cilium_mutual_auth_spire_server_run_as_user }}
+    --set authentication.mutual.spire.install.server.dataStorage.enabled={{ 'true' if (cilium_mutual_auth_spire_storage_enabled | bool) else 'false' }}
+    {% if cilium_mutual_auth_spire_storage_enabled | bool %}
+    {% if cilium_mutual_auth_spire_storage_class | length > 0 %}
+    --set authentication.mutual.spire.install.server.dataStorage.storageClass={{ cilium_mutual_auth_spire_storage_class }}
+    {% endif %}
+    --set authentication.mutual.spire.install.server.dataStorage.size={{ cilium_mutual_auth_spire_storage_size }}
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    {% if cilium_encryption_enabled | bool %}
+    --set encryption.enabled=true
+    --set encryption.type={{ cilium_encryption_type }}
+    {% endif %}
+    --set cni.exclusive={{ 'true' if (cilium_cni_exclusive | bool) else 'false' }}
     {{ cilium_install_extra_args }}
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
@@ -135,7 +157,91 @@
     - cilium
     - gateway-api
 
-- name: Upgrade Cilium in cluster to target version and enable Ingress and Gateway API
+- name: Check current Cilium Gateway API hostNetwork configuration
+  ansible.builtin.command: >-
+    kubectl get configmap cilium-config -n kube-system
+    -o jsonpath='{.data.gateway-api-hostnetwork-enabled}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_gw_hostnet_check
+  failed_when: false
+  changed_when: false
+  when:
+    - cilium_status_check.rc == 0
+    - cilium_gateway_api_enabled | bool
+  tags:
+    - cni
+    - cilium
+    - gateway-api
+
+- name: Check current Cilium mutual authentication configuration
+  ansible.builtin.command: >-
+    kubectl get configmap cilium-config -n kube-system
+    -o jsonpath='{.data.mesh-auth-mutual-enabled}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_mutual_auth_check
+  failed_when: false
+  changed_when: false
+  when: cilium_status_check.rc == 0
+  tags:
+    - cni
+    - cilium
+    - mutual-auth
+
+- name: Check current Cilium SPIRE server runAsUser configuration
+  ansible.builtin.command: >-
+    kubectl get statefulset spire-server
+    -n {{ cilium_mutual_auth_spire_namespace }}
+    -o jsonpath='{.spec.template.spec.containers[?(@.name=="spire-server")].securityContext.runAsUser}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_spire_server_uid_check
+  failed_when: false
+  changed_when: false
+  when:
+    - cilium_status_check.rc == 0
+    - cilium_mutual_auth_enabled | bool
+  tags:
+    - cni
+    - cilium
+    - mutual-auth
+
+- name: Check current Cilium transparent encryption configuration
+  ansible.builtin.command: >-
+    kubectl get configmap cilium-config -n kube-system
+    -o jsonpath='{{
+      "{.data.enable-" ~ cilium_encryption_type ~ "}"
+      if (cilium_encryption_enabled | bool)
+      else "{.data.enable-wireguard},{.data.enable-ipsec}"
+    }}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_encryption_check
+  failed_when: false
+  changed_when: false
+  when: cilium_status_check.rc == 0
+  tags:
+    - cni
+    - cilium
+    - encryption
+
+- name: Check current Cilium CNI exclusive configuration
+  ansible.builtin.command: >-
+    kubectl get configmap cilium-config -n kube-system
+    -o jsonpath='{.data.cni-exclusive}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_cni_exclusive_check
+  failed_when: false
+  changed_when: false
+  when: cilium_status_check.rc == 0
+  tags:
+    - cni
+    - cilium
+    - multus
+
+- name: Upgrade Cilium in cluster to target version and reconcile features
   ansible.builtin.command: >-
     cilium upgrade
     --version {{ cilium_chart_version }}
@@ -155,7 +261,35 @@
     {% endif %}
     {% if cilium_gateway_api_enabled | bool %}
     --set gatewayAPI.enabled=true
+    --set gatewayAPI.hostNetwork.enabled={{ 'true' if (cilium_gateway_api_host_network | bool) else 'false' }}
     {% endif %}
+    {% if cilium_mutual_auth_enabled | bool %}
+    --set authentication.enabled=true
+    --set authentication.mutual.spire.enabled=true
+    --set authentication.mutual.spire.install.enabled={{ 'true' if (cilium_mutual_auth_spire_install_enabled | bool) else 'false' }}
+    {% if cilium_mutual_auth_spire_install_enabled | bool %}
+    --set authentication.mutual.spire.install.namespace={{ cilium_mutual_auth_spire_namespace }}
+    --set authentication.mutual.spire.install.server.securityContext.runAsUser={{ cilium_mutual_auth_spire_server_run_as_user }}
+    --set authentication.mutual.spire.install.server.dataStorage.enabled={{ 'true' if (cilium_mutual_auth_spire_storage_enabled | bool) else 'false' }}
+    {% if cilium_mutual_auth_spire_storage_enabled | bool %}
+    {% if cilium_mutual_auth_spire_storage_class | length > 0 %}
+    --set authentication.mutual.spire.install.server.dataStorage.storageClass={{ cilium_mutual_auth_spire_storage_class }}
+    {% endif %}
+    --set authentication.mutual.spire.install.server.dataStorage.size={{ cilium_mutual_auth_spire_storage_size }}
+    {% endif %}
+    {% endif %}
+    {% else %}
+    --set authentication.mutual.spire.enabled=false
+    --set authentication.mutual.spire.install.enabled=false
+    {% endif %}
+    {% if cilium_encryption_enabled | bool %}
+    --set encryption.enabled=true
+    --set encryption.type={{ cilium_encryption_type }}
+    {% else %}
+    --set encryption.enabled=false
+    {% endif %}
+    --set cni.exclusive={{ 'true' if (cilium_cni_exclusive | bool) else 'false' }}
+    {{ cilium_install_extra_args }}
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   when:
@@ -163,15 +297,46 @@
     - >-
       ('cilium image (running): ' ~ cilium_chart_version) not in (cilium_running_version_check.stdout | default(''))
       or ((cilium_gateway_api_enabled | bool) and (cilium_gw_class_check.rc | default(0) != 0))
+      or (
+        (cilium_gateway_api_enabled | bool)
+        and ((cilium_gw_hostnet_check.stdout | default('false'))
+             != ('true' if (cilium_gateway_api_host_network | bool) else 'false'))
+      )
+      or (
+        ((cilium_mutual_auth_check.stdout | default('', true) | trim) or 'false')
+        != ('true' if (cilium_mutual_auth_enabled | bool) else 'false')
+      )
+      or (
+        (cilium_mutual_auth_enabled | bool)
+        and (
+          ((cilium_spire_server_uid_check.rc | default(1) == 0)
+           != (cilium_mutual_auth_spire_install_enabled | bool))
+          or (
+            (cilium_mutual_auth_spire_install_enabled | bool)
+            and ((cilium_spire_server_uid_check.stdout | default('', true) | trim)
+                 != (cilium_mutual_auth_spire_server_run_as_user | string))
+          )
+        )
+      )
+      or (
+        ('true' if (cilium_encryption_enabled | bool) else 'false')
+        != ('true' if ('true' in (cilium_encryption_check.stdout | default('', true))) else 'false')
+      )
+      or (
+        ((cilium_cni_exclusive_check.stdout | default('', true) | trim) or 'true')
+        != ('true' if (cilium_cni_exclusive | bool) else 'false')
+      )
   changed_when: true
   tags:
     - cni
     - cilium
     - gateway-api
+    - mutual-auth
+    - encryption
 
 - name: Wait for Cilium deployment to be ready
   ansible.builtin.command: >-
-    cilium status --wait --wait-duration {{ cilium_wait_duration }}
+    cilium status --wait --interactive=false --wait-duration {{ cilium_wait_duration }}
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   changed_when: false
@@ -179,6 +344,34 @@
     - cni
     - cilium
     - verify
+
+- name: Wait for Cilium SPIRE components to be ready
+  when:
+    - cilium_mutual_auth_enabled | bool
+    - cilium_mutual_auth_spire_install_enabled | bool
+  tags:
+    - cni
+    - cilium
+    - mutual-auth
+    - verify
+  block:
+    - name: Wait for SPIRE server StatefulSet rollout
+      ansible.builtin.command: >-
+        kubectl -n {{ cilium_mutual_auth_spire_namespace }}
+        rollout status statefulset/spire-server
+        --timeout={{ cilium_wait_duration }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+    - name: Wait for SPIRE agent DaemonSet rollout
+      ansible.builtin.command: >-
+        kubectl -n {{ cilium_mutual_auth_spire_namespace }}
+        rollout status daemonset/spire-agent
+        --timeout={{ cilium_wait_duration }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
 
 - name: Deploy Cilium GatewayClass and CiliumGatewayClassConfig for NodePort
   when: cilium_gateway_api_enabled | bool
@@ -203,6 +396,72 @@
         mode: '0644'
     - name: Apply Cilium NodePort GatewayClass definition
       ansible.builtin.command: kubectl apply -f /etc/kubernetes/cilium-nodeport-gatewayclass.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+- name: Deploy shared Cilium Gateway with default TLS certificate
+  run_once: true
+  when:
+    - cilium_gateway_api_enabled | bool
+    - cilium_gateway_shared_enabled | bool
+  tags:
+    - cni
+    - cilium
+    - gateway-api
+  block:
+    - name: Check if default shared Gateway TLS secret exists
+      ansible.builtin.command: >-
+        kubectl get secret {{ cilium_gateway_shared_tls_secret }}
+        -n {{ cilium_gateway_shared_namespace }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: cilium_shared_gw_tls_check
+      failed_when: false
+      changed_when: false
+
+    - name: Create default self-signed TLS secret for shared Gateway
+      when: cilium_shared_gw_tls_check.rc != 0
+      block:
+        - name: Create temporary directory for shared Gateway TLS certificate
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: cilium-gw-tls-
+          register: cilium_shared_gw_tls_tmp
+
+        - name: Generate self-signed TLS certificate for shared Gateway
+          ansible.builtin.command: >-
+            openssl req -x509 -nodes -days 3650 -newkey rsa:2048
+            -keyout {{ cilium_shared_gw_tls_tmp.path }}/tls.key
+            -out {{ cilium_shared_gw_tls_tmp.path }}/tls.crt
+            -subj "/CN={{ cilium_gateway_shared_tls_cn }}"
+            -addext "subjectAltName={{ cilium_gateway_shared_tls_san }}"
+          changed_when: true
+
+        - name: Create Kubernetes TLS secret for shared Gateway
+          ansible.builtin.command: >-
+            kubectl create secret tls {{ cilium_gateway_shared_tls_secret }}
+            -n {{ cilium_gateway_shared_namespace }}
+            --cert={{ cilium_shared_gw_tls_tmp.path }}/tls.crt
+            --key={{ cilium_shared_gw_tls_tmp.path }}/tls.key
+          environment:
+            KUBECONFIG: /etc/kubernetes/admin.conf
+          changed_when: true
+      always:
+        - name: Clean up temporary TLS certificate directory
+          ansible.builtin.file:
+            path: "{{ cilium_shared_gw_tls_tmp.path }}"
+            state: absent
+          when: cilium_shared_gw_tls_tmp.path is defined
+
+    - name: Copy shared Cilium Gateway definition
+      ansible.builtin.template:
+        src: cilium-shared-gateway.yaml.j2
+        dest: /etc/kubernetes/cilium-shared-gateway.yaml
+        mode: '0644'
+
+    - name: Apply shared Cilium Gateway definition
+      ansible.builtin.command: kubectl apply -f /etc/kubernetes/cilium-shared-gateway.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       changed_when: false

@@ -1,0 +1,20 @@
+---
+- name: Deploy Multus CNI Thick DaemonSet on Control Plane
+  hosts: control_plane
+  become: true
+  roles:
+    - role: multus
+      when: multus_enabled | default(false) | bool
+  tags:
+    - cni
+    - multus
+
+- name: Configure External Service Host for Multus Labs
+  hosts: service_hosts
+  become: true
+  roles:
+    - role: service_host
+      when: "'service_hosts' in groups and (groups['service_hosts'] | length > 0)"
+  tags:
+    - service_host
+    - multus

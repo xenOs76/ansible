@@ -1,0 +1,29 @@
+---
+- name: Install kube-bench on cluster node
+  when: cks_lab_scenario_tools_enabled | bool
+  tags:
+    - cks_lab
+    - tools
+    - kube_bench
+  block:
+    - name: Determine Debian architecture for kube-bench
+      ansible.builtin.set_fact:
+        cks_lab_deb_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+
+    - name: Check installed kube-bench version
+      ansible.builtin.command: kube-bench version
+      register: cks_lab_kube_bench_check
+      failed_when: false
+      changed_when: false
+
+    - name: Install or upgrade kube-bench from official release deb package
+      ansible.builtin.apt:
+        deb: >-
+          {{
+            'https://github.com/aquasecurity/kube-bench/releases/download/v' ~ cks_lab_kube_bench_version ~
+            '/kube-bench_' ~ cks_lab_kube_bench_version ~ '_linux_' ~ cks_lab_deb_arch ~ '.deb'
+          }}
+        state: present
+      when: >-
+        (cks_lab_kube_bench_check.rc != 0) or
+        (cks_lab_kube_bench_version not in cks_lab_kube_bench_check.stdout)

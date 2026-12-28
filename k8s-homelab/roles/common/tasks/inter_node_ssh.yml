@@ -1,0 +1,171 @@
+---
+- name: Check if cloud-init config exists
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg
+  register: common_cloud_init_cfg
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Disable cloud-init update_etc_hosts module to preserve /etc/hosts across reboots
+  ansible.builtin.replace:
+    path: /etc/cloud/cloud.cfg
+    regexp: '^(\s*-\s+update_etc_hosts\s*)$'
+    replace: '# \1'
+  when: common_cloud_init_cfg.stat.exists
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Check if cloud-init hosts template exists
+  ansible.builtin.stat:
+    path: /etc/cloud/templates/hosts.debian.tmpl
+  register: common_cloud_init_hosts_tmpl
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Ensure all Kubernetes cluster nodes are in cloud-init hosts template
+  ansible.builtin.lineinfile:
+    path: /etc/cloud/templates/hosts.debian.tmpl
+    regexp: '^.*(\s+){{ item }}(\s*)$'
+    line: "{{ hostvars[item]['node_ip'] | default(hostvars[item]['ansible_host']) }} {{ item }}"
+    state: present
+  loop: "{{ groups['k8s_cluster'] | default([]) }}"
+  when:
+    - common_cloud_init_hosts_tmpl.stat.exists
+    - groups['k8s_cluster'] is defined
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Ensure all Kubernetes cluster nodes are in /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^.*(\s+){{ item }}(\s*)$'
+    line: "{{ hostvars[item]['node_ip'] | default(hostvars[item]['ansible_host']) }} {{ item }}"
+    state: present
+  loop: "{{ groups['k8s_cluster'] | default([]) }}"
+  when: groups['k8s_cluster'] is defined
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Ensure .ssh directory exists for cluster SSH user
+  ansible.builtin.file:
+    path: "/home/{{ common_inter_node_ssh_user }}/.ssh"
+    state: directory
+    owner: "{{ common_inter_node_ssh_user }}"
+    group: "{{ common_inter_node_ssh_user }}"
+    mode: "0700"
+  when: common_inter_node_ssh_enabled | default(true) | bool
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Generate internal SSH keypair on primary control plane
+  community.crypto.openssh_keypair:
+    path: "{{ common_inter_node_ssh_key_path }}"
+    type: ed25519
+    owner: "{{ common_inter_node_ssh_user }}"
+    group: "{{ common_inter_node_ssh_user }}"
+    mode: "0600"
+  delegate_to: "{{ (groups['control_plane'] | default([inventory_hostname]))[0] }}"
+  run_once: true
+  when:
+    - common_inter_node_ssh_enabled | default(true) | bool
+    - groups['control_plane'] is defined
+    - groups['control_plane'] | length > 0
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Slurp cluster SSH public key from primary control plane
+  ansible.builtin.slurp:
+    src: "{{ common_inter_node_ssh_key_path }}.pub"
+  register: common_inter_node_ssh_pubkey_slurp
+  delegate_to: "{{ (groups['control_plane'] | default([inventory_hostname]))[0] }}"
+  run_once: true
+  when:
+    - common_inter_node_ssh_enabled | default(true) | bool
+    - groups['control_plane'] is defined
+    - groups['control_plane'] | length > 0
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Slurp cluster SSH private key from primary control plane
+  ansible.builtin.slurp:
+    src: "{{ common_inter_node_ssh_key_path }}"
+  register: common_inter_node_ssh_privkey_slurp
+  no_log: true
+  delegate_to: "{{ (groups['control_plane'] | default([inventory_hostname]))[0] }}"
+  run_once: true
+  when:
+    - common_inter_node_ssh_enabled | default(true) | bool
+    - groups['control_plane'] is defined
+    - groups['control_plane'] | length > 0
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Distribute cluster SSH private key to peer nodes
+  ansible.builtin.copy:
+    content: "{{ common_inter_node_ssh_privkey_slurp.content | b64decode }}"
+    dest: "{{ common_inter_node_ssh_key_path }}"
+    owner: "{{ common_inter_node_ssh_user }}"
+    group: "{{ common_inter_node_ssh_user }}"
+    mode: "0600"
+  no_log: true
+  when:
+    - common_inter_node_ssh_enabled | default(true) | bool
+    - groups['control_plane'] is defined
+    - groups['control_plane'] | length > 0
+    - inventory_hostname != groups['control_plane'][0]
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Authorize cluster SSH public key on all cluster nodes
+  ansible.posix.authorized_key:
+    user: "{{ common_inter_node_ssh_user }}"
+    state: present
+    key: "{{ common_inter_node_ssh_pubkey_slurp.content | b64decode }}"
+  when:
+    - common_inter_node_ssh_enabled | default(true) | bool
+    - common_inter_node_ssh_pubkey_slurp is defined
+    - common_inter_node_ssh_pubkey_slurp.content is defined
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh
+
+- name: Configure SSH client settings for seamless inter-node access
+  ansible.builtin.blockinfile:
+    path: "/home/{{ common_inter_node_ssh_user }}/.ssh/config"
+    create: true
+    owner: "{{ common_inter_node_ssh_user }}"
+    group: "{{ common_inter_node_ssh_user }}"
+    mode: "0600"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK (K8S CLUSTER INTER-NODE SSH)"
+    block: |
+      Host kube-* worker* 192.168.56.*
+        IdentityFile "{{ common_inter_node_ssh_key_path }}"
+        StrictHostKeyChecking no
+        UserKnownHostsFile /dev/null
+        LogLevel ERROR
+  when: common_inter_node_ssh_enabled | default(true) | bool
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh

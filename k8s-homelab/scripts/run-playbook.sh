@@ -140,7 +140,7 @@ fi
 CMD=(ansible-playbook -i "${INVENTORY}")
 
 USE_ERRANT=false
-if [[ "${ENV}" == "preprod" || "${ENV}" == "preprod-ha" ]]; then
+if [[ "${ENV}" == "preprod" || "${ENV}" == "preprod-ha" || "${ENV}" == "preprod-multus" ]]; then
   if [[ "${VM_PROVIDER:-}" == "errant" || -n "${ERRANT_SSH_CONFIG:-}" ]]; then
     USE_ERRANT=true
   elif [[ "${VM_PROVIDER:-}" != "vagrant" && -f "${BASE_DIR}/.errant/ssh_config" ]] \
