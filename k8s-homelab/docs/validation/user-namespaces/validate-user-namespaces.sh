@@ -12,9 +12,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NAMESPACE="${NAMESPACE:-userns-validation}"
+NAMESPACE="${NAMESPACE:-userns-validation-$$-$(date +%s)}"
 KEEP_NAMESPACE="${KEEP_NAMESPACE:-false}"
 TIMEOUT="${TIMEOUT:-90s}"
+CREATED_NAMESPACE=false
 
 # Allow passing kubectl with flags via KUBECTL env var (e.g., "kubectl --context=...")
 read -r -a KUBECTL_CMD <<< "${KUBECTL:-kubectl}"
@@ -27,6 +28,9 @@ info() { printf '\033[0;34m[INFO]\033[0m %s\n' "$*"; }
 
 # shellcheck disable=SC2329 # Invoked indirectly via EXIT trap
 cleanup() {
+  if [[ "${CREATED_NAMESPACE}" != "true" ]]; then
+    return 0
+  fi
   if [[ "${KEEP_NAMESPACE}" != "true" ]]; then
     info "Cleaning up namespace '${NAMESPACE}'..."
     "${KUBECTL_CMD[@]}" delete namespace "${NAMESPACE}" --ignore-not-found=true --wait=false >/dev/null 2>&1 || true
@@ -59,8 +63,13 @@ fi
 # ------------------------------------------------------------------------------
 # 2. Prepare Isolated Validation Namespace
 # ------------------------------------------------------------------------------
-info "[2/5] Preparing namespace '${NAMESPACE}'..."
-"${KUBECTL_CMD[@]}" create namespace "${NAMESPACE}" --dry-run=client -o yaml | "${KUBECTL_CMD[@]}" apply -f - >/dev/null
+info "[2/5] Creating isolated namespace '${NAMESPACE}'..."
+if "${KUBECTL_CMD[@]}" create namespace "${NAMESPACE}" >/dev/null; then
+  CREATED_NAMESPACE=true
+else
+  fail "Failed to create isolated namespace '${NAMESPACE}' (refusing to reuse existing namespace)"
+  exit 1
+fi
 
 # ------------------------------------------------------------------------------
 # 3. Positive Test 1: CKS-28 Parity Pod (hostUsers: false + Strict + Hardened)
@@ -110,10 +119,11 @@ if "${KUBECTL_CMD[@]}" -n "${NAMESPACE}" wait --for=condition=Ready pod/userns-v
   fi
 
   GROUPS_OUT="$("${KUBECTL_CMD[@]}" -n "${NAMESPACE}" exec userns-volumes-test -- id -G 2>/dev/null || true)"
-  if [[ "${GROUPS_OUT}" == "1000 2000" || "${GROUPS_OUT}" == "1000" ]]; then
+  SORTED_GROUPS="$(tr ' ' '\n' <<< "${GROUPS_OUT}" | grep -v '^$' | sort -n | tr '\n' ' ' | sed 's/ $//')"
+  if [[ "${SORTED_GROUPS}" == "1000 2000" ]]; then
     pass "Strict supplemental groups verified (id -G: '${GROUPS_OUT}')"
   else
-    fail "Unexpected supplemental groups under Strict policy (id -G: '${GROUPS_OUT}')"
+    fail "Unexpected supplemental groups under Strict policy (expected '1000 2000', got: '${GROUPS_OUT}')"
   fi
 else
   fail "Pod 'userns-volumes-test' did not become Ready within ${TIMEOUT}"
@@ -124,10 +134,14 @@ fi
 # 5. Negative Test: hostUsers: false + hostNetwork: true Must Be Rejected
 # ------------------------------------------------------------------------------
 info "[5/5] Verifying API rejection of hostUsers=false + hostNetwork=true (03-negative-hostnetwork-pod.yaml)..."
-if "${KUBECTL_CMD[@]}" apply -n "${NAMESPACE}" -f "${SCRIPT_DIR}/03-negative-hostnetwork-pod.yaml" >/dev/null 2>&1; then
+NEGATIVE_RC=0
+NEGATIVE_ERR="$("${KUBECTL_CMD[@]}" apply -n "${NAMESPACE}" -f "${SCRIPT_DIR}/03-negative-hostnetwork-pod.yaml" 2>&1 >/dev/null)" || NEGATIVE_RC=$?
+if [[ "${NEGATIVE_RC}" -eq 0 ]]; then
   fail "API server unexpectedly accepted hostUsers=false combined with hostNetwork=true"
-else
+elif grep -qiE 'hostUsers.*hostNetwork|hostNetwork.*hostUsers' <<< "${NEGATIVE_ERR}"; then
   pass "API server correctly rejected hostUsers=false combined with hostNetwork=true"
+else
+  fail "Negative Pod apply failed with unexpected error instead of hostUsers/hostNetwork rejection: ${NEGATIVE_ERR}"
 fi
 
 echo ""

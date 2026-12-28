@@ -129,17 +129,17 @@ Verify both interfaces, routing, Multus status, and direct L2 connectivity to `s
 
 ```bash
 # 1. Check both interfaces exist inside the pod
-kubectl exec multus-client -- ip -o -4 address
+kubectl --context=k8s-homelab-preprod-multus exec multus-client -- ip -o -4 address
 # Expect: eth0 (10.1.x.x) and data0 (192.168.58.100)
 
 # 2. Check routing table (default route stays on eth0; 192.168.58.0/24 uses data0)
-kubectl exec multus-client -- ip route
+kubectl --context=k8s-homelab-preprod-multus exec multus-client -- ip route
 
 # 3. Inspect Multus network-status annotation
-kubectl get pod multus-client -o jsonpath='{.metadata.annotations.k8s\.v1\.cni\.cncf\.io/network-status}' | jq .
+kubectl --context=k8s-homelab-preprod-multus get pod multus-client -o jsonpath='{.metadata.annotations.k8s\.v1\.cni\.cncf\.io/network-status}' | jq .
 
 # 4. Call service-host over the secondary network
-kubectl exec multus-client -- curl -s http://192.168.58.30
+kubectl --context=k8s-homelab-preprod-multus exec multus-client -- curl -s http://192.168.58.30
 # Expect: service-host=service-host server_ip=192.168.58.30 client_ip=192.168.58.100 uri=/
 ```
 

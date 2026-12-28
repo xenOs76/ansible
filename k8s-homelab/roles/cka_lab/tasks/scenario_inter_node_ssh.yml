@@ -133,6 +133,7 @@
     marker: "# {mark} ANSIBLE MANAGED BLOCK (CKA LAB INTER-NODE SSH)"
     block: |
       Host kube-* worker* 192.168.56.*
+        IdentityFile {{ cka_lab_inter_node_ssh_key_path }}
         StrictHostKeyChecking no
         UserKnownHostsFile /dev/null
         LogLevel ERROR

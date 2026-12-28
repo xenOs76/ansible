@@ -63,6 +63,7 @@
     owner: "{{ common_inter_node_ssh_user }}"
     group: "{{ common_inter_node_ssh_user }}"
     mode: "0700"
+  when: common_inter_node_ssh_enabled | default(true) | bool
   tags:
     - common
     - inter_node_ssh
@@ -78,6 +79,7 @@
   delegate_to: "{{ (groups['control_plane'] | default([inventory_hostname]))[0] }}"
   run_once: true
   when:
+    - common_inter_node_ssh_enabled | default(true) | bool
     - groups['control_plane'] is defined
     - groups['control_plane'] | length > 0
   tags:
@@ -92,6 +94,7 @@
   delegate_to: "{{ (groups['control_plane'] | default([inventory_hostname]))[0] }}"
   run_once: true
   when:
+    - common_inter_node_ssh_enabled | default(true) | bool
     - groups['control_plane'] is defined
     - groups['control_plane'] | length > 0
   tags:
@@ -107,6 +110,7 @@
   delegate_to: "{{ (groups['control_plane'] | default([inventory_hostname]))[0] }}"
   run_once: true
   when:
+    - common_inter_node_ssh_enabled | default(true) | bool
     - groups['control_plane'] is defined
     - groups['control_plane'] | length > 0
   tags:
@@ -123,6 +127,7 @@
     mode: "0600"
   no_log: true
   when:
+    - common_inter_node_ssh_enabled | default(true) | bool
     - groups['control_plane'] is defined
     - groups['control_plane'] | length > 0
     - inventory_hostname != groups['control_plane'][0]
@@ -137,6 +142,7 @@
     state: present
     key: "{{ common_inter_node_ssh_pubkey_slurp.content | b64decode }}"
   when:
+    - common_inter_node_ssh_enabled | default(true) | bool
     - common_inter_node_ssh_pubkey_slurp is defined
     - common_inter_node_ssh_pubkey_slurp.content is defined
   tags:
@@ -154,9 +160,11 @@
     marker: "# {mark} ANSIBLE MANAGED BLOCK (K8S CLUSTER INTER-NODE SSH)"
     block: |
       Host kube-* worker* 192.168.56.*
+        IdentityFile {{ common_inter_node_ssh_key_path }}
         StrictHostKeyChecking no
         UserKnownHostsFile /dev/null
         LogLevel ERROR
+  when: common_inter_node_ssh_enabled | default(true) | bool
   tags:
     - common
     - inter_node_ssh

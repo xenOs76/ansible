@@ -76,13 +76,24 @@ Identify which node currently holds the `192.168.56.9` VIP, stop `keepalived` (o
 
 ```bash
 # Find current VIP holder
+VIP_HOLDER=""
 for n in kube-cp-1 kube-cp-2 kube-cp-3; do
   echo "=== $n ==="
-  errant ssh "$n" -- "ip -4 addr show | grep 192.168.56.9 || true"
+  if errant ssh "$n" -- "ip -4 addr show | grep -q 192.168.56.9"; then
+    echo "VIP holder: $n"
+    VIP_HOLDER="$n"
+  fi
 done
 
-# Simulate Keepalived failover on kube-cp-1
-errant ssh kube-cp-1 -- "sudo systemctl stop keepalived"
+# Simulate Keepalived failover on the detected VIP holder
+errant ssh "$VIP_HOLDER" -- "sudo systemctl stop keepalived"
 kubectl --context=k8s-homelab-preprod-ha get nodes
-errant ssh kube-cp-1 -- "sudo systemctl start keepalived"
+
+# Verify another node acquired the VIP
+for n in kube-cp-1 kube-cp-2 kube-cp-3; do
+  [ "$n" = "$VIP_HOLDER" ] && continue
+  errant ssh "$n" -- "ip -4 addr show | grep 192.168.56.9 && echo 'New VIP holder: $n' || true"
+done
+
+errant ssh "$VIP_HOLDER" -- "sudo systemctl start keepalived"
 ```

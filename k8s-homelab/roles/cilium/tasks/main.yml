@@ -108,8 +108,10 @@
     --set authentication.mutual.spire.install.namespace={{ cilium_mutual_auth_spire_namespace }}
     --set authentication.mutual.spire.install.server.securityContext.runAsUser={{ cilium_mutual_auth_spire_server_run_as_user }}
     --set authentication.mutual.spire.install.server.dataStorage.enabled={{ 'true' if (cilium_mutual_auth_spire_storage_enabled | bool) else 'false' }}
-    {% if (cilium_mutual_auth_spire_storage_enabled | bool) and (cilium_mutual_auth_spire_storage_class | length > 0) %}
+    {% if cilium_mutual_auth_spire_storage_enabled | bool %}
+    {% if cilium_mutual_auth_spire_storage_class | length > 0 %}
     --set authentication.mutual.spire.install.server.dataStorage.storageClass={{ cilium_mutual_auth_spire_storage_class }}
+    {% endif %}
     --set authentication.mutual.spire.install.server.dataStorage.size={{ cilium_mutual_auth_spire_storage_size }}
     {% endif %}
     {% endif %}
@@ -200,7 +202,6 @@
   when:
     - cilium_status_check.rc == 0
     - cilium_mutual_auth_enabled | bool
-    - cilium_mutual_auth_spire_install_enabled | bool
   tags:
     - cni
     - cilium
@@ -266,8 +267,10 @@
     --set authentication.mutual.spire.install.namespace={{ cilium_mutual_auth_spire_namespace }}
     --set authentication.mutual.spire.install.server.securityContext.runAsUser={{ cilium_mutual_auth_spire_server_run_as_user }}
     --set authentication.mutual.spire.install.server.dataStorage.enabled={{ 'true' if (cilium_mutual_auth_spire_storage_enabled | bool) else 'false' }}
-    {% if (cilium_mutual_auth_spire_storage_enabled | bool) and (cilium_mutual_auth_spire_storage_class | length > 0) %}
+    {% if cilium_mutual_auth_spire_storage_enabled | bool %}
+    {% if cilium_mutual_auth_spire_storage_class | length > 0 %}
     --set authentication.mutual.spire.install.server.dataStorage.storageClass={{ cilium_mutual_auth_spire_storage_class }}
+    {% endif %}
     --set authentication.mutual.spire.install.server.dataStorage.size={{ cilium_mutual_auth_spire_storage_size }}
     {% endif %}
     {% endif %}
@@ -301,9 +304,15 @@
       )
       or (
         (cilium_mutual_auth_enabled | bool)
-        and (cilium_mutual_auth_spire_install_enabled | bool)
-        and ((cilium_spire_server_uid_check.stdout | default('', true) | trim)
-             != (cilium_mutual_auth_spire_server_run_as_user | string))
+        and (
+          ((cilium_spire_server_uid_check.rc | default(1) == 0)
+           != (cilium_mutual_auth_spire_install_enabled | bool))
+          or (
+            (cilium_mutual_auth_spire_install_enabled | bool)
+            and ((cilium_spire_server_uid_check.stdout | default('', true) | trim)
+                 != (cilium_mutual_auth_spire_server_run_as_user | string))
+          )
+        )
       )
       or (
         ((cilium_encryption_check.stdout | default('', true) | trim) or 'false')
@@ -388,6 +397,7 @@
       changed_when: false
 
 - name: Deploy shared Cilium Gateway with default TLS certificate
+  run_once: true
   when:
     - cilium_gateway_api_enabled | bool
     - cilium_gateway_shared_enabled | bool

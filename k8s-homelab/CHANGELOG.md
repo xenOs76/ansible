@@ -33,9 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cluster-Wide `kube-bench` Installation (`playbooks/cks_lab.yml`, `roles/cks_lab`)**:
   Extracted `kube-bench` installation into `install_kube_bench.yml` and added a `k8s_cluster` play in
   `playbooks/cks_lab.yml` so `make preprod-cks-lab` installs `kube-bench` on all control-plane and worker nodes.
-- **Errant Live Snapshots (`Errantfile.yaml`)**:
-  Switched `snapshot_mode` from `disk` to `live` and removed `virtiofs` `synced_folders` (`/errant`, `/vagrant`)
-  so QEMU live snapshots work without VM reboots across `errant steps apply/save/revert`.
 - **Non-Interactive `kubectl delete` (`roles/control_plane`)**:
   Removed `~/.kube/kuberc` (`kuberc.j2` templates) and updated `user_kubeconfig.yml` to delete any existing
   `~/.kube/kuberc` so `kubectl delete` no longer prompts for interactive confirmation.

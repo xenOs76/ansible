@@ -17,7 +17,6 @@
       ansible.builtin.include_role:
         name: common
         tasks_from: inter_node_ssh.yml
-      when: common_inter_node_ssh_enabled | default(true) | bool
   tags:
     - cka_lab
     - training
