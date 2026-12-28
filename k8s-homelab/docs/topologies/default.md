@@ -75,6 +75,7 @@ kubectl --context=k8s-homelab-preprod run probe-1 --image=ghcr.io/xenos76/netdri
   --overrides='{"spec":{"nodeName":"kube-worker-1"}}' -- sleep infinity
 kubectl --context=k8s-homelab-preprod run probe-2 --image=ghcr.io/xenos76/netdrill:latest \
   --overrides='{"spec":{"nodeName":"kube-worker-2"}}' -- sleep infinity
+kubectl --context=k8s-homelab-preprod wait --for=condition=Ready pod/probe-1 pod/probe-2 --timeout=60s
 
 PROBE2_IP=$(kubectl --context=k8s-homelab-preprod get pod probe-2 -o jsonpath='{.status.podIP}')
 kubectl --context=k8s-homelab-preprod exec probe-1 -- ping -c 3 "$PROBE2_IP"

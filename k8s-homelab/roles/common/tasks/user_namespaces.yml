@@ -83,6 +83,7 @@
         for path in ("/etc/subuid", "/etc/subgid"):
             if not os.path.exists(path):
                 continue
+            user_rows = 0
             with open(path, encoding="utf-8") as fh:
                 for raw in fh:
                     line = raw.strip()
@@ -93,6 +94,9 @@
                         continue
                     o_name, o_start, o_count = parts[0], int(parts[1]), int(parts[2])
                     if o_name == user:
+                        user_rows += 1
+                        if user_rows > 1:
+                            sys.exit(f"Multiple {user} entries found in {path}; clean up duplicates first")
                         continue
                     o_end = o_start + o_count - 1
                     if not (k_end < o_start or o_end < k_start):

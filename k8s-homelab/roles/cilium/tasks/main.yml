@@ -210,7 +210,11 @@
 - name: Check current Cilium transparent encryption configuration
   ansible.builtin.command: >-
     kubectl get configmap cilium-config -n kube-system
-    -o jsonpath='{.data.enable-{{ cilium_encryption_type }}}'
+    -o jsonpath='{{
+      "{.data.enable-" ~ cilium_encryption_type ~ "}"
+      if (cilium_encryption_enabled | bool)
+      else "{.data.enable-wireguard},{.data.enable-ipsec}"
+    }}'
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   register: cilium_encryption_check
@@ -315,8 +319,8 @@
         )
       )
       or (
-        ((cilium_encryption_check.stdout | default('', true) | trim) or 'false')
-        != ('true' if (cilium_encryption_enabled | bool) else 'false')
+        ('true' if (cilium_encryption_enabled | bool) else 'false')
+        != ('true' if ('true' in (cilium_encryption_check.stdout | default('', true))) else 'false')
       )
       or (
         ((cilium_cni_exclusive_check.stdout | default('', true) | trim) or 'true')

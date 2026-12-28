@@ -334,7 +334,7 @@ if [ "$INSTALLED_GLOW_VERSION" != "$GLOW_VERSION" ]; then
   echo "Installing glow (${GLOW_VERSION}) via official release .deb package..."
   TMP_GLOW_DEB="/tmp/glow_${ARCH}.deb"
   curl -fsSL "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_${ARCH}.deb" -o "$TMP_GLOW_DEB"
-  apt_get install -y "$TMP_GLOW_DEB"
+  apt_get install -y --allow-downgrades "$TMP_GLOW_DEB"
   rm -f "$TMP_GLOW_DEB"
 else
   echo "glow version ${GLOW_VERSION} is already installed."

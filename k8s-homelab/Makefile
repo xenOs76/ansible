@@ -370,7 +370,9 @@ preprod-multus-destroy:
 	$(ERRANT_BIN) destroy --topology=multus -f
 	@rm -f admin.conf kubeconfig.preprod-multus .topology
 
-preprod-multus-recreate: preprod-multus-destroy preprod-multus-up
+preprod-multus-recreate:
+	$(MAKE) preprod-multus-destroy
+	$(MAKE) preprod-multus-up
 
 preprod-multus-status:
 	$(ERRANT_BIN) status --topology=multus
@@ -384,4 +386,6 @@ preprod-multus-cni:
 preprod-multus-sync-kubeconfig:
 	@VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-multus
 
-preprod-switch-multus: preprod-destroy preprod-multus-up
+preprod-switch-multus:
+	$(MAKE) preprod-destroy
+	$(MAKE) preprod-multus-up

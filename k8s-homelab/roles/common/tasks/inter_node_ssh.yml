@@ -160,7 +160,7 @@
     marker: "# {mark} ANSIBLE MANAGED BLOCK (K8S CLUSTER INTER-NODE SSH)"
     block: |
       Host kube-* worker* 192.168.56.*
-        IdentityFile {{ common_inter_node_ssh_key_path }}
+        IdentityFile "{{ common_inter_node_ssh_key_path }}"
         StrictHostKeyChecking no
         UserKnownHostsFile /dev/null
         LogLevel ERROR
