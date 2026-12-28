@@ -55,6 +55,51 @@
     - cka_lab
     - cka_ssh
 
+- name: Ensure .ssh directory exists for trainee user on worker nodes
+  ansible.builtin.file:
+    path: "/home/{{ cka_lab_inter_node_ssh_user }}/.ssh"
+    state: directory
+    owner: "{{ cka_lab_inter_node_ssh_user }}"
+    group: "{{ cka_lab_inter_node_ssh_user }}"
+    mode: "0700"
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['workers'] | default([]) }}"
+  when:
+    - groups['workers'] is defined
+    - groups['workers'] | length > 0
+  tags:
+    - cka_lab
+    - cka_ssh
+
+- name: Slurp trainee private key from control plane
+  ansible.builtin.slurp:
+    src: "{{ cka_lab_inter_node_ssh_key_path }}"
+  register: cka_lab_ssh_privkey_slurp
+  no_log: true
+  when:
+    - groups['workers'] is defined
+    - groups['workers'] | length > 0
+  tags:
+    - cka_lab
+    - cka_ssh
+
+- name: Distribute trainee private key to worker nodes for bidirectional SSH
+  ansible.builtin.copy:
+    content: "{{ cka_lab_ssh_privkey_slurp.content | b64decode }}"
+    dest: "{{ cka_lab_inter_node_ssh_key_path }}"
+    owner: "{{ cka_lab_inter_node_ssh_user }}"
+    group: "{{ cka_lab_inter_node_ssh_user }}"
+    mode: "0600"
+  no_log: true
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['workers'] | default([]) }}"
+  when:
+    - groups['workers'] is defined
+    - groups['workers'] | length > 0
+  tags:
+    - cka_lab
+    - cka_ssh
+
 - name: Ensure trainee public key is authorized on control plane
   ansible.posix.authorized_key:
     user: "{{ cka_lab_inter_node_ssh_user }}"
@@ -78,7 +123,7 @@
     - cka_lab
     - cka_ssh
 
-- name: Configure SSH client settings on control plane for seamless node access
+- name: Configure SSH client settings across all cluster nodes for seamless node access
   ansible.builtin.blockinfile:
     path: "/home/{{ cka_lab_inter_node_ssh_user }}/.ssh/config"
     create: true
@@ -91,6 +136,8 @@
         StrictHostKeyChecking no
         UserKnownHostsFile /dev/null
         LogLevel ERROR
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['k8s_cluster'] | default([inventory_hostname]) }}"
   tags:
     - cka_lab
     - cka_ssh

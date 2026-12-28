@@ -148,6 +148,7 @@ cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf >/dev/null
 net.bridge.bridge-nf-call-iptables  = 1
 net.bridge.bridge-nf-call-ip6tables = 1
 net.ipv4.ip_forward                 = 1
+user.max_user_namespaces            = 65536
 EOF
 
 sudo sysctl --system >/dev/null

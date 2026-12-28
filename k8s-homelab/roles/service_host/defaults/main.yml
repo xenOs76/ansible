@@ -1,0 +1,8 @@
+---
+service_host_listen_ip: "{{ service_ip | default(ansible_host) }}"
+service_host_http_port: 80
+service_host_packages:
+  - nginx
+  - tcpdump
+  - curl
+  - socat

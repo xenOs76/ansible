@@ -1,0 +1,86 @@
+---
+- name: Verify Cilium cni-exclusive is disabled before installing Multus
+  when: (cni_type | default('cilium')) == 'cilium'
+  tags:
+    - cni
+    - multus
+  block:
+    - name: Read cni-exclusive setting from cilium-config ConfigMap
+      ansible.builtin.command: >-
+        kubectl get configmap cilium-config -n kube-system
+        -o jsonpath='{.data.cni-exclusive}'
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: multus_cilium_cni_exclusive
+      changed_when: false
+
+    - name: Assert Cilium is configured with cni.exclusive=false
+      ansible.builtin.assert:
+        that:
+          - (multus_cilium_cni_exclusive.stdout | trim) == 'false'
+        fail_msg: >-
+          Cilium ConfigMap cilium-config has cni-exclusive={{ multus_cilium_cni_exclusive.stdout | default('unset') }}.
+          Set cilium_cni_exclusive: false and reconcile Cilium before deploying Multus.
+        success_msg: "Cilium is configured with cni-exclusive=false; safe to deploy Multus."
+
+- name: Verify required delegate CNI binaries exist in /opt/cni/bin on all cluster nodes
+  ansible.builtin.stat:
+    path: "/opt/cni/bin/{{ item.1 }}"
+  delegate_to: "{{ item.0 }}"
+  loop: "{{ groups['k8s_cluster'] | product(multus_required_cni_bins) | list }}"
+  loop_control:
+    label: "{{ item.0 }}:/opt/cni/bin/{{ item.1 }}"
+  register: multus_cni_bin_stats
+  tags:
+    - cni
+    - multus
+
+- name: Assert all required delegate CNI binaries are present
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+    fail_msg: >-
+      Missing delegate CNI binary /opt/cni/bin/{{ item.item.1 }} on node {{ item.item.0 }}.
+  loop: "{{ multus_cni_bin_stats.results }}"
+  loop_control:
+    label: "{{ item.item.0 }}:/opt/cni/bin/{{ item.item.1 }}"
+  tags:
+    - cni
+    - multus
+
+- name: Deploy Multus CNI thick DaemonSet
+  ansible.builtin.command: >-
+    kubectl apply -f {{ multus_manifest_url }}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: multus_apply
+  changed_when: "'created' in multus_apply.stdout or 'configured' in multus_apply.stdout"
+  tags:
+    - cni
+    - multus
+
+- name: Wait for Multus DaemonSet rollout to complete
+  ansible.builtin.command: >-
+    kubectl -n kube-system rollout status daemonset/kube-multus-ds
+    --timeout={{ multus_wait_duration }}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  changed_when: false
+  tags:
+    - cni
+    - multus
+    - verify
+
+- name: Verify /etc/cni/net.d/00-multus.conf exists on all cluster nodes
+  ansible.builtin.stat:
+    path: /etc/cni/net.d/00-multus.conf
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['k8s_cluster'] }}"
+  register: multus_conf_stats
+  until: multus_conf_stats.stat.exists
+  retries: 10
+  delay: 3
+  tags:
+    - cni
+    - multus
+    - verify

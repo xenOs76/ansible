@@ -58,6 +58,13 @@
     - common
     - sysctl
 
+- name: Configure and validate host prerequisites for Kubernetes User Namespaces
+  ansible.builtin.include_tasks: user_namespaces.yml
+  when: common_userns_enabled | default(true) | bool
+  tags:
+    - common
+    - userns
+
 - name: Remove conflicting or legacy repository lists and keyrings
   ansible.builtin.file:
     path: "{{ item }}"
@@ -65,8 +72,6 @@
   loop:
     - /etc/apt/keyrings/docker.gpg
     - /etc/apt/sources.list.d/docker.list
-    - /etc/apt/keyrings/kubernetes-apt-keyring.gpg
-    - /etc/apt/sources.list.d/kubernetes.list
   tags:
     - common
     - packages
@@ -184,6 +189,7 @@
         | default('192.168.56.10'))
       }} {{ nfs_server_hostname | default('nfs-server.local') }}
     state: present
+  when: not (golden_image_build | default(false) | bool)
   tags:
     - common
     - nfs
@@ -207,3 +213,11 @@
     - common
     - packages
     - upgrade
+
+- name: Configure inter-node /etc/hosts and passwordless SSH across cluster nodes
+  ansible.builtin.include_tasks: inter_node_ssh.yml
+  when: common_inter_node_ssh_enabled | default(true) | bool
+  tags:
+    - common
+    - inter_node_ssh
+    - ssh

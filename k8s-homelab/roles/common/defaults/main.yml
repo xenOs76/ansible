@@ -1,0 +1,19 @@
+---
+common_inter_node_ssh_enabled: true
+common_inter_node_ssh_user: "{{ ansible_user | default('vagrant') }}"
+common_inter_node_ssh_key_path: "/home/{{ common_inter_node_ssh_user }}/.ssh/id_ed25519"
+
+# Kubernetes User Namespaces (GA in v1.36)
+common_userns_enabled: "{{ k8s_userns_enabled | default(true) }}"
+common_userns_min_kernel_version: "{{ k8s_userns_min_kernel_version | default('6.3') }}"
+common_userns_max_user_namespaces: "{{ k8s_userns_max_user_namespaces | default(65536) }}"
+common_userns_subid_user: "{{ k8s_userns_subid_user | default('kubelet') }}"
+common_userns_subid_start: "{{ k8s_userns_subid_start | default(1048576) }}"
+common_userns_subid_count: "{{ k8s_userns_subid_count | default(16777216) }}"
+common_userns_supported_filesystems:
+  - "ext2/ext3"
+  - "ext4"
+  - "xfs"
+  - "btrfs"
+  - "overlayfs"
+  - "tmpfs"

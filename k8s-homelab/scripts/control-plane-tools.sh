@@ -12,7 +12,7 @@
 # Usage:
 #   sudo /vagrant/scripts/control-plane-tools.sh
 #   # Or with custom versions:
-#   sudo K9S_VERSION="v0.51.0" ETCD_VERSION="v3.5.16" KREW_VERSION="v0.5.0" /vagrant/scripts/control-plane-tools.sh
+#   sudo K9S_VERSION="v0.60.0" ETCD_VERSION="v3.6.8" KREW_VERSION="v0.5.0" /vagrant/scripts/control-plane-tools.sh
 #
 # Environment Variables:
 #   K9S_VERSION      - Target release tag of k9s to install from GitHub releases.
@@ -69,6 +69,46 @@
 # ==============================================================================
 set -euo pipefail
 
+# Wait for any background APT/dpkg lock (e.g., unattended-upgrades, apt-daily)
+# before running apt-get, since Errant/cloud-init VMs may run updates on boot.
+apt_get() {
+  local timeout=180
+  local elapsed=0
+  local lock_files=(
+    /var/lib/dpkg/lock
+    /var/lib/dpkg/lock-frontend
+    /var/lib/apt/lists/lock
+    /var/cache/apt/archives/lock
+  )
+
+  while true; do
+    local locked=false
+    if command -v fuser >/dev/null 2>&1; then
+      if fuser "${lock_files[@]}" >/dev/null 2>&1; then
+        locked=true
+      fi
+    elif pgrep -x 'apt|apt-get|dpkg|unattended-upgr' >/dev/null 2>&1; then
+      locked=true
+    fi
+
+    if [ "$locked" = false ]; then
+      break
+    fi
+
+    if [ "$elapsed" -ge "$timeout" ]; then
+      echo "ERROR: Timed out waiting for APT/dpkg lock after ${timeout}s" >&2
+      return 1
+    fi
+    if [ "$elapsed" -eq 0 ]; then
+      echo "Waiting for background APT/dpkg lock to be released..."
+    fi
+    sleep 3
+    elapsed=$((elapsed + 3))
+  done
+
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 "$@"
+}
+
 echo "=== Installing Control Plane Tools (Helm, k9s, etcdctl, etcdutl, glow, krew, cyclonus) ==="
 
 # ------------------------------------------------------------------------------
@@ -93,8 +133,8 @@ if ! command -v helm >/dev/null 2>&1; then
     rm -f "$TMP_HELM_KEY"
   fi
   echo "deb [signed-by=/etc/apt/keyrings/helm.gpg] https://packages.buildkite.com/helm-linux/helm-debian/any/ any main" | tee /etc/apt/sources.list.d/helm-stable-debian.list >/dev/null
-  apt-get update -y
-  apt-get install -y helm
+  apt_get update -y
+  apt_get install -y helm
 else
   echo "Helm is already installed."
 fi
@@ -102,7 +142,7 @@ fi
 # ------------------------------------------------------------------------------
 # 2. Install k9s via official release .deb package
 # ------------------------------------------------------------------------------
-K9S_VERSION="${K9S_VERSION:-v0.51.0}"
+K9S_VERSION="${K9S_VERSION:-v0.60.0}"
 NORMALIZED_TARGET="${K9S_VERSION#v}"
 INSTALLED_K9S_VERSION=""
 
@@ -118,7 +158,7 @@ if [ "$INSTALLED_K9S_VERSION" != "$NORMALIZED_TARGET" ]; then
   echo "Installing k9s (${K9S_VERSION}) via official release .deb package..."
   TMP_K9S_DEB="/tmp/k9s_linux_${ARCH}.deb"
   curl -fsSL "https://github.com/derailed/k9s/releases/download/${K9S_VERSION}/k9s_linux_${ARCH}.deb" -o "$TMP_K9S_DEB"
-  apt-get install -y "$TMP_K9S_DEB"
+  apt_get install -y "$TMP_K9S_DEB"
   rm -f "$TMP_K9S_DEB"
 else
   echo "k9s version ${K9S_VERSION} is already installed."
@@ -242,7 +282,7 @@ chown -R vagrant:vagrant "/home/vagrant/.config"
 # ------------------------------------------------------------------------------
 # 3. Install etcdctl and etcdutl via official release archive
 # ------------------------------------------------------------------------------
-ETCD_VERSION="${ETCD_VERSION:-v3.5.16}"
+ETCD_VERSION="${ETCD_VERSION:-v3.6.8}"
 if [[ "$ETCD_VERSION" != v* ]]; then
   ETCD_VERSION="v${ETCD_VERSION}"
 fi
@@ -283,16 +323,21 @@ chmod 0644 /etc/profile.d/etcd.sh
 # ------------------------------------------------------------------------------
 # 4. Install glow Markdown CLI reader via official release .deb package
 # ------------------------------------------------------------------------------
-GLOW_VERSION="${GLOW_VERSION:-2.1.1}"
-if ! command -v glow >/dev/null 2>&1; then
+GLOW_VERSION="${GLOW_VERSION:-3.1.0}"
+INSTALLED_GLOW_VERSION=""
+if command -v glow >/dev/null 2>&1; then
+  INSTALLED_GLOW_VERSION=$(glow --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)
+fi
+
+if [ "$INSTALLED_GLOW_VERSION" != "$GLOW_VERSION" ]; then
   ARCH=$(dpkg --print-architecture)
   echo "Installing glow (${GLOW_VERSION}) via official release .deb package..."
   TMP_GLOW_DEB="/tmp/glow_${ARCH}.deb"
   curl -fsSL "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_${ARCH}.deb" -o "$TMP_GLOW_DEB"
-  apt-get install -y "$TMP_GLOW_DEB"
+  apt_get install -y "$TMP_GLOW_DEB"
   rm -f "$TMP_GLOW_DEB"
 else
-  echo "glow is already installed."
+  echo "glow version ${GLOW_VERSION} is already installed."
 fi
 
 # Configure glow alias system-wide and in user .bashrc

@@ -1,0 +1,15 @@
+---
+- name: Bootstrap golden Kubernetes node base image (common, containerd, kubernetes_packages)
+  hosts: all
+  become: true
+  vars_files:
+    - ../group_vars/all.yml
+  pre_tasks:
+    - name: Set golden image build overrides after vars_files
+      ansible.builtin.set_fact:
+        golden_image_build: true
+        common_inter_node_ssh_enabled: false
+  roles:
+    - role: common
+    - role: containerd
+    - role: kubernetes_packages

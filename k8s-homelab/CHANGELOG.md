@@ -8,6 +8,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Dedicated Kubernetes 1.37 Golden Node Image & Version Bump (`Errantfile.yaml`, `playbooks/golden_k8s_node.yml`, `group_vars/all.yml`)**:
+  Moved the shared Kubernetes node layer (`common`, `containerd`, `kubernetes_packages`) into a dedicated
+  `k8s-node-1.37-golden` image provisioned via `playbooks/golden_k8s_node.yml` for `control-plane` and `worker`
+  profiles (keeping `ubuntu-26.04-golden` for `service-host`), removed redundant `scripts/common.sh` provisioners, and
+  bumped `k8s_version` to `1.37.0-1.1` (`v1.37`) with upgrade target `1.38.0-1.1` (`v1.38`).
+
+- **Errant `disk-live` Snapshots & Golden Step 0 Image (`Errantfile.yaml`)**:
+  Switched `snapshot_mode` to `disk-live` and added the `ubuntu-26.04-golden` `images:` recipe (`builder: libvirt`)
+  so OS upgrades are baked into the cached base image before Step 0.
+
+- **Control-Plane & CKS Tooling Upgrades (`roles/control_plane_tools`, `roles/cks_lab`, `Errantfile.yaml`, `Vagrantfile`, `scripts/control-plane-tools.sh`)**:
+  Bumped pinned tools to latest upstream releases (`k9s` `v0.60.0`, `etcdctl`/`etcdutl` `v3.6.8` matching the cluster
+  etcd image, `glow` `3.1.0`, `kube-bench` `0.17.0`, `hadolint` `2.16.1`, `kubesec` `2.15.0`, `kube-linter` `0.8.3`,
+  `cosign` `3.1.6`, and `trivy-operator` Helm chart `0.39.0`), fixed `hadolint`'s lowercase Linux release asset URL,
+  and replaced existence-only checks with version-aware upgrade guards so existing VMs upgrade cleanly.
+- **Cluster-Wide Inter-Node `/etc/hosts` & Bidirectional SSH (`roles/common`, `playbooks/inter_node_ssh.yml`, `Errantfile.yaml`, `Makefile`)**:
+  Promoted inter-node `/etc/hosts` and bidirectional passwordless SSH setup from `roles/cka_lab` into
+  `roles/common/tasks/inter_node_ssh.yml` across all `k8s_cluster` nodes (including multi-master HA control planes).
+  Wired `playbooks/inter_node_ssh.yml` into `preprod-up` and `preprod-ha-up` (`Errantfile.yaml` and `Makefile`) and
+  `site.yml` via `roles/common` while keeping `common_inter_node_ssh_enabled: false` in `group_vars/prod.yml`.
+- **Cluster-Wide `kube-bench` Installation (`playbooks/cks_lab.yml`, `roles/cks_lab`)**:
+  Extracted `kube-bench` installation into `install_kube_bench.yml` and added a `k8s_cluster` play in
+  `playbooks/cks_lab.yml` so `make preprod-cks-lab` installs `kube-bench` on all control-plane and worker nodes.
+- **Errant Live Snapshots (`Errantfile.yaml`)**:
+  Switched `snapshot_mode` from `disk` to `live` and removed `virtiofs` `synced_folders` (`/errant`, `/vagrant`)
+  so QEMU live snapshots work without VM reboots across `errant steps apply/save/revert`.
+- **Non-Interactive `kubectl delete` (`roles/control_plane`)**:
+  Removed `~/.kube/kuberc` (`kuberc.j2` templates) and updated `user_kubeconfig.yml` to delete any existing
+  `~/.kube/kuberc` so `kubectl delete` no longer prompts for interactive confirmation.
+
+### Fixed
+
+- **CoreDNS `nfs-server.local` Regex Backreference Bug (`roles/nfs_server`)**:
+  Replaced `\\1` with `\\g<1>` in `roles/nfs_server/templates/coredns-cm.yaml.j2` so re-running the NFS role
+  against an existing `nfs-server.local` Corefile entry does not fail with `invalid group reference 11` when
+  the replacement IP starts with a digit.
+- **Cloud-Init `/etc/hosts` Wipe Across Disk-Snapshot Reboots (`roles/common`)**:
+  Disabled the `update_etc_hosts` module in `/etc/cloud/cloud.cfg` and mirrored `k8s_cluster` node entries into
+  `/etc/cloud/templates/hosts.debian.tmpl` inside `roles/common/tasks/inter_node_ssh.yml` so cluster hostname
+  resolution and inter-node SSH persist across VM reboots when cloud-init `user-data` sets `manage_etc_hosts: true`.
+- **Cilium Cold-Boot Readiness Timeout (`roles/cilium`)**:
+  Increased `cilium_wait_duration` from `5m` to `10m` and disabled interactive progress output
+  (`--interactive=false`) on `cilium status --wait` so fresh VM deployments pulling Cilium, Envoy, and
+  SPIRE images do not time out during initial BPF endpoint regeneration.
+- **Cilium SPIRE Server Socket & `cilium-init` UID Mismatch (`roles/cilium`)**:
+  Set `authentication.mutual.spire.install.server.securityContext.runAsUser=0` (configurable via
+  `cilium_mutual_auth_spire_server_run_as_user`) on Cilium install/upgrade with drift detection so
+  `ghcr.io/spiffe/spire-server:1.15.5` (which defaults to UID `1000`) can bind the root-owned `hostPath`
+  socket directory (`/tmp/spire-server/private/api.sock`) and share UID `0` with the `cilium-init` sidecar
+  that registers SPIRE entries via `/proc/<pid>/root`.
+- **gVisor `runsc` Containerd 2.x Runtime Registration (`roles/cks_lab`)**:
+  Updated `scenario_gvisor.yml` to detect the containerd CRI plugin namespace in `/etc/containerd/config.toml`
+  (`io.containerd.cri.v1.runtime` on containerd 2.x vs `io.containerd.grpc.v1.cri` on 1.x) before registering
+  the `runsc` runtime handler.
+
+### Added
+
+- **Multus + Cilium Dual-Network Automation & Documentation (`roles/multus`, `roles/service_host`, `roles/cilium`, `group_vars/preprod_multus.yml`, `playbooks/multus.yml`, `playbooks/site.yml`, `Makefile`, `docs/topologies/`)**:
+  Completed the `preprod-multus` Errant topology automation with `cilium_cni_exclusive: false` support in `roles/cilium`,
+  a minimal `roles/multus` role deploying the pinned `v4.2.4` Multus Thick DaemonSet, a `roles/service_host` role
+  running `nginx` on `192.168.58.30:80` for secondary-interface client-IP verification, `preprod-multus-*` Makefile
+  targets, and unified `docs/topologies/` guides (`README.md`, `default.md`, `ha.md`, `multus.md`) with architecture
+  diagrams.
+- **Multus Dual-Subnet Topology (`Errantfile.yaml`, `inventory/preprod-multus/hosts.ini`, `scripts/run-playbook.sh`, `scripts/sync-kubeconfig.sh`)**:
+  Added the `multus` Errant topology (`kube-control-plane`, `kube-worker-1`, `service-host`) with dual `main`
+  (`192.168.56.0/24`) and `service` (`192.168.58.0/24`) subnets for multi-network container testing.
+- **Kubernetes User Namespaces Prerequisites & Validation Suite (`roles/common`, `roles/containerd`, `playbooks/site.yml`, `scripts/common.sh`, `docs/validation/user-namespaces/`)**:
+  Enforced kernel (`>= 6.3`), idmap-capable `/var/lib` filesystem, `user.max_user_namespaces = 65536`, dedicated
+  `kubelet` subordinate ID ranges (`1048576:16777216` in `/etc/subuid` and `/etc/subgid` with overlap checks),
+  `containerd >= 2.0` / `runc >= 1.2` Config v3 runtime assertions, and node `status.runtimeHandlers`
+  `userNamespaces=true` verification across preprod and prod; added implementation plan and standalone validation
+  manifests/runner for CKS-28 parity (`hostUsers: false` + `supplementalGroupsPolicy: Strict`).
+- **CKS `bom` SBOM CLI Tool (`roles/cks_lab`)**:
+  Added pinned `kubernetes-sigs/bom` (`v0.8.0`, dual `amd64`/`arm64`) installation and verification to
+  `roles/cks_lab/tasks/scenario_tools.yml` and updated the CKS training MOTD and documentation.
+- **Cilium SPIRE Mutual Authentication & Prod WireGuard Encryption (`roles/cilium`, `group_vars/`)**:
+  Enabled Cilium Mutual Authentication (`authentication.mutual.spire.enabled=true`) with bundled in-memory SPIRE
+  (`cilium-spire` namespace, `dataStorage.enabled=false`) across `cilium install`/`cilium upgrade` with ConfigMap
+  drift detection and SPIRE rollout verification. Added transparent WireGuard encryption support
+  (`cilium_encryption_enabled`), disabled by default for CKS lab exercises and enabled in `group_vars/prod.yml`.
+- **Shared Cilium Gateway on HostNetwork Ports 30080/30443 (`roles/cilium`, `scripts/cni-*.sh`)**:
+  Enabled `gatewayAPI.hostNetwork.enabled=true` and provisioned a shared `Gateway` (`shared-gateway` in
+  `kube-public`) with cross-namespace routing (`allowedRoutes.namespaces.from: All`) on HTTP `30080` and
+  HTTPS `30443` backed by an auto-generated default self-signed TLS secret (`shared-gateway-tls`).
+- **CKS Inter-Node `/etc/hosts` & Bidirectional SSH (`playbooks/cks_lab.yml`, `roles/cka_lab`)**:
+  Wired `roles/cka_lab/tasks/scenario_inter_node_ssh.yml` into `playbooks/cks_lab.yml` via `include_role` so
+  `make preprod-cks-lab` propagates all `k8s_cluster` `/etc/hosts` entries and configures passwordless SSH across all
+  cluster nodes (both control plane and workers).
+
 ## [2.0.0] - 2026-11-19
 
 ### Changed

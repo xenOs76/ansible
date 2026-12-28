@@ -1,4 +1,4 @@
-.PHONY: all lint syntax inventory deps check-deps preprod-up preprod-up-bare preprod-destroy preprod-recreate preprod-status preprod-provision preprod-sync-kubeconfig prod-sync-kubeconfig preprod-deploy prod-deploy preprod-caddy preprod-cni preprod-ceph prod-ceph preprod-ceph-status preprod-iscsi preprod-fc preprod-fc-status preprod-nfs prod-nfs preprod-ha-nfs preprod-nfs-csi prod-nfs-csi preprod-upgrade preprod-reset cka-generate preprod-cka preprod-cka-lab preprod-cka-chaos preprod-cks-lab preprod-cks-trivy-operator preprod-cks-hubble-ui preprod-cks-addons preprod-ha-up preprod-ha-destroy preprod-ha-recreate preprod-ha-deploy preprod-ha-sync-kubeconfig preprod-ha-cka preprod-ha-cka-lab preprod-switch-ha preprod-switch-standard preprod-stage-bare preprod-stage-prebootstrap preprod-stage-cp-only preprod-stage-ready cka-snapshot-save cka-snapshot-restore preprod-snapshot-run preprod-snapshot-revert cncf-lab-sync help
+.PHONY: all lint syntax inventory deps check-deps preprod-up preprod-up-bare preprod-destroy preprod-recreate preprod-status preprod-provision preprod-sync-kubeconfig prod-sync-kubeconfig preprod-deploy prod-deploy preprod-caddy preprod-cni preprod-ceph prod-ceph preprod-ceph-status preprod-iscsi preprod-fc preprod-fc-status preprod-nfs prod-nfs preprod-ha-nfs preprod-nfs-csi prod-nfs-csi preprod-upgrade preprod-reset cka-generate preprod-cka preprod-cka-lab preprod-cka-chaos preprod-cks-lab preprod-cks-trivy-operator preprod-cks-hubble-ui preprod-cks-addons preprod-ha-up preprod-ha-destroy preprod-ha-recreate preprod-ha-deploy preprod-ha-sync-kubeconfig preprod-ha-cka preprod-ha-cka-lab preprod-switch-ha preprod-switch-standard preprod-multus-up preprod-multus-destroy preprod-multus-recreate preprod-multus-status preprod-multus-deploy preprod-multus-cni preprod-multus-sync-kubeconfig preprod-switch-multus preprod-stage-bare preprod-stage-prebootstrap preprod-stage-cp-only preprod-stage-ready cka-snapshot-save cka-snapshot-restore preprod-snapshot-run preprod-snapshot-revert cncf-lab-sync help
 
 # VM Provider selection: 'vagrant' or 'errant'
 # Auto-detects 'errant' when .errant/ssh_config exists (and no active Vagrant keys exist),
@@ -52,6 +52,16 @@ help:
 	@echo "  make preprod-ha-sync-kubeconfig  - Sync HA preprod credentials (VIP: 192.168.56.9:8443)"
 	@echo "  make preprod-switch-ha           - Switch active topology to HA profile cleanly"
 	@echo "  make preprod-switch-standard     - Switch active topology to Standard profile cleanly"
+	@echo ""
+	@echo "Preprod Multus - Dual-Network Topology (Errant):"
+	@echo "  make preprod-multus-up           - Boot Errant multus topology VMs (1 CP + 1 Worker + 1 Service Host)"
+	@echo "  make preprod-multus-deploy       - Deploy full cluster with Cilium + Multus + service-host"
+	@echo "  make preprod-multus-cni          - Deploy/reconcile Multus DaemonSet and service-host only"
+	@echo "  make preprod-multus-status       - Check status of multus topology VMs"
+	@echo "  make preprod-multus-destroy      - Destroy Errant multus topology VMs"
+	@echo "  make preprod-multus-recreate     - Clean rebuild of multus topology VMs"
+	@echo "  make preprod-multus-sync-kubeconfig - Sync multus credentials (context: k8s-homelab-preprod-multus)"
+	@echo "  make preprod-switch-multus       - Switch active topology to Multus profile cleanly"
 	@echo ""
 	@echo "Preprod HA - Individual Roles & Lab:"
 	@echo "  make preprod-ha-nfs              - Deploy/configure NFS storage server on preprod HA"
@@ -109,10 +119,12 @@ preprod-up:
 	@echo "standard" > .topology
 ifeq ($(VM_PROVIDER),errant)
 	$(ERRANT_BIN) up --no-steps
+	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p inter_node_ssh.yml
 	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p nfs.yml
 	@VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh --best-effort || true
 else
 	./scripts/shell.sh --run "vagrant up"
+	./scripts/run-playbook.sh -e preprod -p inter_node_ssh.yml
 	./scripts/run-playbook.sh -e preprod -p nfs.yml
 	@./scripts/sync-kubeconfig.sh --best-effort || true
 endif
@@ -312,10 +324,12 @@ preprod-ha-up:
 	@echo "ha" > .topology
 ifeq ($(VM_PROVIDER),errant)
 	$(ERRANT_BIN) up --topology=ha --no-steps
+	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p inter_node_ssh.yml
 	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p ha_control_plane.yml
 	@VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-ha --best-effort || true
 else
 	TOPOLOGY=ha ./scripts/shell.sh --run "vagrant up"
+	./scripts/run-playbook.sh -e preprod-ha -p inter_node_ssh.yml
 	./scripts/run-playbook.sh -e preprod-ha -p ha_control_plane.yml
 	@./scripts/sync-kubeconfig.sh -e preprod-ha --best-effort || true
 endif
@@ -345,3 +359,29 @@ preprod-ha-cka-lab:
 preprod-switch-ha: preprod-destroy preprod-ha-up
 
 preprod-switch-standard: preprod-ha-destroy preprod-up
+
+preprod-multus-up:
+	@echo "multus" > .topology
+	$(ERRANT_BIN) up --topology=multus --no-steps
+	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p inter_node_ssh.yml
+	@VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-multus --best-effort || true
+
+preprod-multus-destroy:
+	$(ERRANT_BIN) destroy --topology=multus -f
+	@rm -f admin.conf kubeconfig.preprod-multus .topology
+
+preprod-multus-recreate: preprod-multus-destroy preprod-multus-up
+
+preprod-multus-status:
+	$(ERRANT_BIN) status --topology=multus
+
+preprod-multus-deploy:
+	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p site.yml
+
+preprod-multus-cni:
+	VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p multus.yml
+
+preprod-multus-sync-kubeconfig:
+	@VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-multus
+
+preprod-switch-multus: preprod-destroy preprod-multus-up

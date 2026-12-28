@@ -1,0 +1,125 @@
+---
+- name: Assert Linux kernel supports tmpfs idmap mounts for User Namespaces
+  ansible.builtin.assert:
+    that:
+      - (ansible_kernel.split('-')[0]) is version(common_userns_min_kernel_version, '>=')
+    fail_msg: >-
+      Kernel {{ ansible_kernel }} does not meet the minimum {{ common_userns_min_kernel_version }}
+      requirement for Kubernetes User Namespaces (tmpfs idmap mounts).
+    success_msg: >-
+      Kernel {{ ansible_kernel }} satisfies Kubernetes User Namespaces requirement
+      (>= {{ common_userns_min_kernel_version }}).
+  tags:
+    - common
+    - userns
+
+- name: Detect filesystem type backing /var/lib
+  ansible.builtin.command: stat -f -c %T /var/lib
+  register: common_userns_varlib_fs
+  changed_when: false
+  tags:
+    - common
+    - userns
+
+- name: Assert /var/lib filesystem supports idmap mounts
+  ansible.builtin.assert:
+    that:
+      - (common_userns_varlib_fs.stdout | trim) in common_userns_supported_filesystems
+    fail_msg: >-
+      Filesystem '{{ common_userns_varlib_fs.stdout | trim }}' backing /var/lib does not support
+      idmap mounts required by Kubernetes User Namespaces (supported: {{ common_userns_supported_filesystems | join(', ') }}).
+    success_msg: >-
+      Filesystem '{{ common_userns_varlib_fs.stdout | trim }}' backing /var/lib supports idmap mounts.
+  tags:
+    - common
+    - userns
+
+- name: Assert subordinate UID/GID range parameters follow Kubernetes alignment rules
+  ansible.builtin.assert:
+    that:
+      - (common_userns_subid_start | int) >= 65536
+      - ((common_userns_subid_start | int) % 65536) == 0
+      - (common_userns_subid_count | int) >= 65536
+      - ((common_userns_subid_count | int) % 65536) == 0
+    fail_msg: >-
+      Subordinate ID range ({{ common_userns_subid_start }}:{{ common_userns_subid_count }}) must start at >= 65536
+      and both start and count must be multiples of 65536.
+  tags:
+    - common
+    - userns
+
+- name: Ensure dedicated kubelet system group exists for subordinate ID mapping
+  ansible.builtin.group:
+    name: "{{ common_userns_subid_user }}"
+    system: true
+    state: present
+  tags:
+    - common
+    - userns
+
+- name: Ensure dedicated kubelet system user exists for subordinate ID mapping
+  ansible.builtin.user:
+    name: "{{ common_userns_subid_user }}"
+    group: "{{ common_userns_subid_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  tags:
+    - common
+    - userns
+
+- name: Configure subordinate UID and GID ranges for kubelet
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^{{ common_userns_subid_user }}:"
+    line: "{{ common_userns_subid_user }}:{{ common_userns_subid_start }}:{{ common_userns_subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  notify: Restart kubelet if active
+  tags:
+    - common
+    - userns
+
+- name: Verify kubelet subordinate ID ranges do not overlap other entries
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import sys
+        user = sys.argv[1]
+        for path in ("/etc/subuid", "/etc/subgid"):
+            entries = []
+            with open(path, encoding="utf-8") as fh:
+                for raw in fh:
+                    line = raw.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    parts = line.split(":")
+                    if len(parts) != 3:
+                        continue
+                    name, start, count = parts[0], int(parts[1]), int(parts[2])
+                    entries.append((name, start, start + count - 1))
+            kubelet_ranges = [e for e in entries if e[0] == user]
+            if not kubelet_ranges:
+                sys.exit(f"Missing {user} entry in {path}")
+            for _, k_start, k_end in kubelet_ranges:
+                for other_name, o_start, o_end in entries:
+                    if other_name == user:
+                        continue
+                    if not (k_end < o_start or o_end < k_start):
+                        sys.exit(
+                            f"Overlap in {path}: {user} ({k_start}-{k_end}) "
+                            f"overlaps {other_name} ({o_start}-{o_end})"
+                        )
+      - "{{ common_userns_subid_user }}"
+  changed_when: false
+  tags:
+    - common
+    - userns

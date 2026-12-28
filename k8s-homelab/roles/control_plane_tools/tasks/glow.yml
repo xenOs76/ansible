@@ -8,7 +8,7 @@
     - tools
     - glow
 
-- name: Check if glow CLI is already installed
+- name: Check installed glow CLI version
   ansible.builtin.command: glow --version
   register: control_plane_tools_glow_check
   failed_when: false
@@ -18,11 +18,13 @@
     - tools
     - glow
 
-- name: Install glow from official release .deb package
+- name: Install or upgrade glow from official release .deb package
   ansible.builtin.apt:
     deb: "https://github.com/charmbracelet/glow/releases/download/v{{ control_plane_tools_glow_version }}/{{ control_plane_tools_glow_deb_pkg }}"
     state: present
-  when: control_plane_tools_glow_check.rc != 0
+  when: >-
+    (control_plane_tools_glow_check.rc != 0) or
+    (control_plane_tools_glow_version not in control_plane_tools_glow_check.stdout)
   tags:
     - bootstrap
     - tools

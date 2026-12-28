@@ -1,7 +1,8 @@
 ---
 # Scenario toggles
 cka_lab_scenario_motd_enabled: true
-cka_lab_scenario_inter_node_ssh_enabled: true
+# Handled cluster-wide by roles/common/tasks/inter_node_ssh.yml (via playbooks/cka_lab.yml & site.yml)
+cka_lab_scenario_inter_node_ssh_enabled: false
 cka_lab_scenario_user_rbac_enabled: true
 cka_lab_scenario_chaos_troubleshooting_enabled: false
 

@@ -69,13 +69,19 @@ Deployed to `/home/vagrant/cks/` on `kube-control-plane` (`make preprod-cks-lab`
 - **Pod-to-Pod Security & NetworkPolicies**: Zero-trust default-deny isolation, cross-tenant logical AND policies,
   CoreDNS/external egress filtering, Cilium Hubble eBPF drop tracing, and `kubectl-cyclonus` policy analysis.
 - **Security Toolchain**: Pinned binaries with dual `amd64`/`arm64` support (`kube-bench`, `trivy`, `hadolint`,
-  `kubesec`, `cosign`, `falco`).
+  `kubesec`, `cosign`, `bom`, `falco`).
 - **AppArmor Kernel Hardening**: Multi-node profile distribution and kernel enforcement (`k8s-deny-write`,
   `k8s-deny-network`) with Pod drills and automated test scripts.
 - **Seccomp Syscall Filtering**: Multi-node Seccomp profile placement in kubelet root (`audit.json`,
   `fine-grained.json`) and native Kubernetes 1.30+ `securityContext` Pod drills.
 - **Host Attack Surface Auditing**: Native audit utilities (`audit-ports.sh`, `audit-services.sh`,
   `audit-file-perms.sh`).
+
+### 4. Errant Cluster Topologies (`docs/topologies/`)
+
+`k8s-homelab` supports three Errant Libvirt topologies (`default`, `ha`, and `multus` with Cilium `cni.exclusive=false`).
+See [docs/topologies/README.md](docs/topologies/README.md) for the comparison matrix, architecture diagrams, and
+per-topology deployment/exercise guides.
 
 ---
 

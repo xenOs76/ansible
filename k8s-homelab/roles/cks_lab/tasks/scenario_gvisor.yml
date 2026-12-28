@@ -45,26 +45,45 @@
     - cks_lab
     - gvisor
 
+- name: Read containerd config.toml on cluster nodes
+  ansible.builtin.slurp:
+    src: /etc/containerd/config.toml
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['k8s_cluster'] }}"
+  register: cks_lab_containerd_config_raw
+  tags:
+    - cks_lab
+    - gvisor
+
 - name: Register runsc runtime handler in containerd config.toml
   ansible.builtin.blockinfile:
     path: /etc/containerd/config.toml
     marker: "# {mark} ANSIBLE MANAGED GVISOR RUNSC BLOCK"
     block: |
-      [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
+      [plugins."{{ cri_plugin }}".containerd.runtimes.runsc]
         runtime_type = "io.containerd.runsc.v1"
-  delegate_to: "{{ item }}"
-  loop: "{{ groups['k8s_cluster'] }}"
+  vars:
+    cri_plugin: >-
+      {{ 'io.containerd.cri.v1.runtime'
+         if ('io.containerd.cri.v1.runtime' in (item.content | b64decode))
+         else 'io.containerd.grpc.v1.cri' }}
+  delegate_to: "{{ item.item }}"
+  loop: "{{ cks_lab_containerd_config_raw.results }}"
+  loop_control:
+    label: "{{ item.item }}"
   register: cks_lab_containerd_gvisor_cfg
   tags:
     - cks_lab
     - gvisor
 
-- name: Restart containerd on nodes where gVisor runtime was configured
+- name: Restart containerd on nodes where gVisor runtime was configured  # noqa: no-handler
   ansible.builtin.systemd:
     name: containerd
     state: restarted
-  delegate_to: "{{ item.item }}"
+  delegate_to: "{{ item.item.item }}"
   loop: "{{ cks_lab_containerd_gvisor_cfg.results }}"
+  loop_control:
+    label: "{{ item.item.item }}"
   when: item.changed | bool
   tags:
     - cks_lab

@@ -1,0 +1,19 @@
+---
+# Preprod Multus specific configuration (dual-subnet Errant cluster)
+environment_name: "preprod-multus"
+apiserver_advertise_address: "192.168.56.10"
+apiserver_bind_port: 6443
+
+# Context and cluster naming for preprod-multus
+cluster_name: "k8s-homelab-preprod-multus"
+k8s_context_name: "k8s-homelab-preprod-multus"
+k8s_user_name: "k8s-homelab-preprod-multus-admin"
+
+# Allow Multus (00-multus.conf) to coexist with Cilium CNI
+cilium_cni_exclusive: false
+multus_enabled: true
+
+# Rook Ceph preprod-multus storage node and device configuration
+rook_ceph_storage_node: "kube-control-plane"
+rook_ceph_devices:
+  - name: "vdb"
