@@ -1,4 +1,4 @@
-.PHONY: all lint syntax inventory deps check-deps preprod-up preprod-up-bare preprod-destroy preprod-recreate preprod-status preprod-provision preprod-sync-kubeconfig prod-sync-kubeconfig preprod-deploy prod-deploy preprod-caddy preprod-cni preprod-ceph prod-ceph preprod-ceph-status preprod-iscsi preprod-fc preprod-fc-status preprod-nfs prod-nfs preprod-ha-nfs preprod-nfs-csi prod-nfs-csi preprod-upgrade preprod-reset cka-generate preprod-cka preprod-cka-lab preprod-cka-chaos preprod-cks-lab preprod-cks-trivy-operator preprod-cks-hubble-ui preprod-cks-addons preprod-ha-up preprod-ha-destroy preprod-ha-recreate preprod-ha-deploy preprod-ha-sync-kubeconfig preprod-ha-cka preprod-ha-cka-lab preprod-switch-ha preprod-switch-standard preprod-multus-up preprod-multus-destroy preprod-multus-recreate preprod-multus-status preprod-multus-deploy preprod-multus-cni preprod-multus-sync-kubeconfig preprod-switch-multus preprod-stage-bare preprod-stage-prebootstrap preprod-stage-cp-only preprod-stage-ready cka-snapshot-save cka-snapshot-restore preprod-snapshot-run preprod-snapshot-revert cncf-lab-sync help
+.PHONY: all lint syntax inventory deps check-deps preprod-up preprod-up-bare preprod-destroy preprod-recreate preprod-status preprod-provision preprod-sync-kubeconfig prod-sync-kubeconfig preprod-deploy prod-deploy preprod-caddy preprod-cert-manager prod-cert-manager preprod-cni preprod-ceph prod-ceph preprod-ceph-status preprod-iscsi preprod-fc preprod-fc-status preprod-nfs prod-nfs preprod-ha-nfs preprod-nfs-csi prod-nfs-csi preprod-upgrade preprod-reset cka-generate preprod-cka preprod-cka-lab preprod-cka-chaos preprod-cks-lab preprod-cks-trivy-operator preprod-cks-hubble-ui preprod-cks-addons preprod-ha-up preprod-ha-destroy preprod-ha-recreate preprod-ha-deploy preprod-ha-sync-kubeconfig preprod-ha-cka preprod-ha-cka-lab preprod-switch-ha preprod-switch-standard preprod-multus-up preprod-multus-destroy preprod-multus-recreate preprod-multus-status preprod-multus-deploy preprod-multus-cni preprod-multus-sync-kubeconfig preprod-switch-multus preprod-stage-bare preprod-stage-prebootstrap preprod-stage-cp-only preprod-stage-ready cka-snapshot-save cka-snapshot-restore preprod-snapshot-run preprod-snapshot-revert cncf-lab-sync help
 
 # VM Provider selection: 'vagrant' or 'errant'
 # Auto-detects 'errant' when .errant/ssh_config exists (and no active Vagrant keys exist),
@@ -35,6 +35,7 @@ help:
 	@echo ""
 	@echo "Preprod - Individual Roles:"
 	@echo "  make preprod-cni                 - Install/verify Cilium CNI on preprod"
+	@echo "  make preprod-cert-manager        - Deploy/configure cert-manager and self-signed TLS on preprod"
 	@echo "  make preprod-caddy               - Deploy/configure Caddy ingress reverse proxy on preprod"
 	@echo "  make preprod-nfs                 - Deploy/configure NFS storage server on preprod"
 	@echo "  make preprod-nfs-csi             - Deploy/configure NFS CSI dynamic storage driver on preprod"
@@ -88,6 +89,7 @@ help:
 	@echo "  make prod-deploy                 - Run full Ansible playbook deployment on prod"
 	@echo ""
 	@echo "Prod - Individual Roles:"
+	@echo "  make prod-cert-manager           - Deploy/configure cert-manager and Let's Encrypt TLS on prod"
 	@echo "  make prod-nfs                    - Deploy/configure NFS storage server on prod"
 	@echo "  make prod-nfs-csi                - Deploy/configure NFS CSI dynamic storage driver on prod"
 	@echo "  make prod-ceph                   - Deploy/configure Rook-Ceph block storage on prod"
@@ -177,6 +179,12 @@ prod-deploy:
 
 preprod-caddy:
 	./scripts/run-playbook.sh -e preprod -p caddy.yml
+
+preprod-cert-manager:
+	./scripts/run-playbook.sh -e preprod -p cert_manager.yml
+
+prod-cert-manager:
+	./scripts/run-playbook.sh -e prod -p cert_manager.yml
 
 preprod-cni:
 	./scripts/run-playbook.sh -e preprod -p cni.yml

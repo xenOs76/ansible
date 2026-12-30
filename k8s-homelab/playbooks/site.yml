@@ -63,11 +63,22 @@
     - cni
     - multus
 
+- name: 5c. Deploy cert-manager and Gateway TLS certificates
+  hosts: control_plane
+  become: true
+  roles:
+    - role: cert_manager
+      when: cert_manager_enabled | default(true) | bool
+  tags:
+    - cert_manager
+    - tls
+
 - name: 6. Deploy Caddy ingress reverse proxy
   hosts: control_plane
   become: true
   roles:
     - role: caddy
+      when: caddy_enabled | default(false) | bool
   tags:
     - caddy
     - ingress

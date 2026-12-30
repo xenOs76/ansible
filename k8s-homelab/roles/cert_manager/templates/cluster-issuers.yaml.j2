@@ -1,0 +1,51 @@
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-issuer
+spec:
+  selfSigned: {}
+{% if cert_manager_issuer_mode == 'letsencrypt' %}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    email: "{{ cert_manager_acme_email }}"
+    server: "{{ cert_manager_acme_staging_server }}"
+    privateKeySecretRef:
+      name: letsencrypt-staging-account-key
+    solvers:
+      - dns01:
+          webhook:
+            groupName: "{{ cert_manager_pdns_webhook_group_name }}"
+            solverName: pdns
+            config:
+              host: "{{ cert_manager_pdns_server_url }}"
+              apiKeySecretRef:
+                name: "{{ cert_manager_pdns_secret_name }}"
+                key: key
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    email: "{{ cert_manager_acme_email }}"
+    server: "{{ cert_manager_acme_server }}"
+    privateKeySecretRef:
+      name: letsencrypt-prod-account-key
+    solvers:
+      - dns01:
+          webhook:
+            groupName: "{{ cert_manager_pdns_webhook_group_name }}"
+            solverName: pdns
+            config:
+              host: "{{ cert_manager_pdns_server_url }}"
+              apiKeySecretRef:
+                name: "{{ cert_manager_pdns_secret_name }}"
+                key: key
+{% endif %}

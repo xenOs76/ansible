@@ -1,0 +1,180 @@
+---
+- name: Ensure cert-manager manifests directory exists on control plane
+  ansible.builtin.file:
+    path: "{{ cert_manager_manifests_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - cert_manager
+    - tls
+
+- name: Check cert-manager Helm release status
+  ansible.builtin.command: helm status cert-manager -n {{ cert_manager_namespace }}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cert_manager_release_status
+  failed_when: false
+  changed_when: false
+  tags:
+    - cert_manager
+    - tls
+
+- name: Install or upgrade cert-manager Helm chart
+  ansible.builtin.command: >-
+    helm upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager
+    --namespace {{ cert_manager_namespace }}
+    --create-namespace
+    --version {{ cert_manager_chart_version }}
+    --set crds.enabled=true
+    --set config.enableGatewayAPI=true
+    {% if (cert_manager_pdns_resolvers | default('')) | length > 0 %}
+    --set 'extraArgs={--dns01-recursive-nameservers={{ cert_manager_pdns_resolvers }},--dns01-recursive-nameservers-only}'
+    {% endif %}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  when: cert_manager_release_status.rc != 0
+  changed_when: true
+  tags:
+    - cert_manager
+    - tls
+
+- name: Wait for cert-manager deployments to become ready
+  ansible.builtin.command: >-
+    kubectl rollout status deployment/{{ item }}
+    -n {{ cert_manager_namespace }}
+    --timeout={{ cert_manager_wait_timeout }}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  loop:
+    - cert-manager
+    - cert-manager-webhook
+    - cert-manager-cainjector
+  changed_when: false
+  tags:
+    - cert_manager
+    - tls
+
+- name: Configure PowerDNS DNS-01 webhook for Let's Encrypt
+  when: cert_manager_issuer_mode == 'letsencrypt'
+  tags:
+    - cert_manager
+    - tls
+  block:
+    - name: Validate PowerDNS API token is configured for Let's Encrypt mode
+      ansible.builtin.assert:
+        that:
+          - (cert_manager_pdns_api_token | default('') | length) > 0
+        fail_msg: >-
+          cert_manager_issuer_mode is 'letsencrypt' but PowerDNS API token is empty.
+          Provide caddy_powerdns_api_token in secrets.sops.yaml or POWERDNS_API_TOKEN.
+
+    - name: Add cert-manager-webhook-pdns Helm repository
+      ansible.builtin.command: >-
+        helm repo add cert-manager-webhook-pdns {{ cert_manager_pdns_webhook_repo }} --force-update
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: cert_manager_pdns_repo_add
+      changed_when: "'has been added' in cert_manager_pdns_repo_add.stdout"
+
+    - name: Update Helm repository cache for cert-manager-webhook-pdns
+      ansible.builtin.command: helm repo update cert-manager-webhook-pdns
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+    - name: Check cert-manager-webhook-pdns Helm release status
+      ansible.builtin.command: helm status cert-manager-webhook-pdns -n {{ cert_manager_namespace }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: cert_manager_pdns_release_status
+      failed_when: false
+      changed_when: false
+
+    - name: Install or upgrade cert-manager-webhook-pdns Helm chart
+      ansible.builtin.command: >-
+        helm upgrade --install cert-manager-webhook-pdns
+        cert-manager-webhook-pdns/cert-manager-webhook-pdns
+        --namespace {{ cert_manager_namespace }}
+        --version {{ cert_manager_pdns_webhook_chart_version }}
+        --set groupName={{ cert_manager_pdns_webhook_group_name }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      when: cert_manager_pdns_release_status.rc != 0
+      changed_when: true
+
+    - name: Wait for cert-manager-webhook-pdns deployment to become ready
+      ansible.builtin.command: >-
+        kubectl rollout status deployment/cert-manager-webhook-pdns
+        -n {{ cert_manager_namespace }}
+        --timeout={{ cert_manager_wait_timeout }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+    - name: Apply PowerDNS API token secret for cert-manager webhook
+      ansible.builtin.command: kubectl apply -f -
+      args:
+        stdin: |
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: {{ cert_manager_pdns_secret_name }}
+            namespace: {{ cert_manager_namespace }}
+          type: Opaque
+          stringData:
+            key: "{{ cert_manager_pdns_api_token }}"
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      no_log: true
+      changed_when: false
+
+- name: Template cert-manager ClusterIssuers manifest
+  ansible.builtin.template:
+    src: cluster-issuers.yaml.j2
+    dest: "{{ cert_manager_manifests_dir }}/cluster-issuers.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  tags:
+    - cert_manager
+    - tls
+
+- name: Apply cert-manager ClusterIssuers
+  ansible.builtin.command: kubectl apply -f {{ cert_manager_manifests_dir }}/cluster-issuers.yaml
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  changed_when: false
+  tags:
+    - cert_manager
+    - tls
+
+- name: Issue shared Gateway TLS certificate via cert-manager
+  when: cilium_gateway_shared_enabled | default(true) | bool
+  tags:
+    - cert_manager
+    - tls
+  block:
+    - name: Template shared Gateway Certificate manifest
+      ansible.builtin.template:
+        src: shared-gateway-certificate.yaml.j2
+        dest: "{{ cert_manager_manifests_dir }}/shared-gateway-certificate.yaml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Apply shared Gateway Certificate manifest
+      ansible.builtin.command: kubectl apply -f {{ cert_manager_manifests_dir }}/shared-gateway-certificate.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+    - name: Wait for shared Gateway Certificate to be ready
+      ansible.builtin.command: >-
+        kubectl wait --for=condition=Ready certificate/{{ cert_manager_gateway_tls_secret }}
+        -n {{ cert_manager_gateway_namespace }}
+        --timeout={{ cert_manager_wait_timeout }}
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false

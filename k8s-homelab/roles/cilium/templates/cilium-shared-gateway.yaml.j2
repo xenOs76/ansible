@@ -6,18 +6,27 @@ metadata:
   namespace: {{ cilium_gateway_shared_namespace }}
   labels:
     app.kubernetes.io/part-of: cilium
+{% if (cilium_l2_announcements_enabled | bool) and ((cilium_gateway_shared_lb_ip | default('')) | length > 0) %}
+  annotations:
+    io.cilium/lb-ipam-ips: "{{ cilium_gateway_shared_lb_ip }}"
+{% endif %}
 spec:
   gatewayClassName: cilium
+{% if (cilium_l2_announcements_enabled | bool) and ((cilium_gateway_shared_lb_ip | default('')) | length > 0) %}
+  addresses:
+    - type: IPAddress
+      value: {{ cilium_gateway_shared_lb_ip }}
+{% endif %}
   listeners:
     - name: http
       protocol: HTTP
-      port: {{ cilium_gateway_http_nodeport }}
+      port: {{ cilium_gateway_shared_http_port if (cilium_l2_announcements_enabled | bool) else cilium_gateway_http_nodeport }}
       allowedRoutes:
         namespaces:
           from: All
     - name: https
       protocol: HTTPS
-      port: {{ cilium_gateway_https_nodeport }}
+      port: {{ cilium_gateway_shared_https_port if (cilium_l2_announcements_enabled | bool) else cilium_gateway_https_nodeport }}
       allowedRoutes:
         namespaces:
           from: All
@@ -25,4 +34,3 @@ spec:
         mode: Terminate
         certificateRefs:
           - name: {{ cilium_gateway_shared_tls_secret }}
-

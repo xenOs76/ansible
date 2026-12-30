@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Cilium Bare-Metal L2 LoadBalancer & `cert-manager` TLS Automation (`roles/cilium`, `roles/cert_manager`, `playbooks/cert_manager.yml`, `playbooks/site.yml`, `group_vars/`)**:
+  Enabled Cilium LB-IPAM (`CiliumLoadBalancerIPPool`) and L2 Announcements (`CiliumL2AnnouncementPolicy`) on worker
+  nodes (`192.168.1.150/32` on `prod`, `192.168.56.200/29` on `preprod`), switched `shared-gateway` and Cilium Ingress
+  to `LoadBalancer` (`80`/`443`), added `roles/cert_manager` (`selfsigned-issuer` in `preprod`; Let's Encrypt DNS-01
+  via `cert-manager-webhook-pdns` targeting `franti` in `prod`), and gated `roles/caddy` behind `caddy_enabled: false`
+  in `site.yml` while keeping `roles/caddy` and `playbooks/caddy.yml` intact for rollback.
+
 ### Changed
 
 - **Dedicated Kubernetes 1.37 Golden Node Image & Version Bump (`Errantfile.yaml`, `playbooks/golden_k8s_node.yml`, `group_vars/all.yml`)**:

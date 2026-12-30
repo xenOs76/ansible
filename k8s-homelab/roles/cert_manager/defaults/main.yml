@@ -1,0 +1,23 @@
+---
+cert_manager_enabled: true
+cert_manager_chart_version: "v1.22.0"
+cert_manager_namespace: "cert-manager"
+cert_manager_manifests_dir: "/etc/kubernetes/cert-manager"
+cert_manager_issuer_mode: "selfsigned"
+cert_manager_acme_email: "admin@os76.xyz"
+cert_manager_acme_server: "https://acme-v02.api.letsencrypt.org/directory"
+cert_manager_acme_staging_server: "https://acme-staging-v02.api.letsencrypt.org/directory"
+cert_manager_pdns_webhook_repo: "https://zachomedia.github.io/cert-manager-webhook-pdns"
+cert_manager_pdns_webhook_chart_version: "v2.4.0"
+cert_manager_pdns_webhook_group_name: "acme.os76.xyz"
+cert_manager_pdns_secret_name: "pdns-api-key"
+cert_manager_pdns_server_url: "{{ caddy_powerdns_server_url | default('http://192.168.1.1:8081') }}"
+cert_manager_pdns_api_token: "{{ caddy_powerdns_api_token | default('') }}"
+cert_manager_pdns_resolvers: "{{ caddy_resolvers | default('') }}"
+cert_manager_domain_suffix: "{{ 'k8s-pre.os76.xyz' if ('preprod' in groups) else 'k8s.os76.xyz' }}"
+cert_manager_gateway_domains:
+  - "*.{{ cert_manager_domain_suffix }}"
+  - "{{ cert_manager_domain_suffix }}"
+cert_manager_gateway_tls_secret: "{{ cilium_gateway_shared_tls_secret | default('shared-gateway-tls') }}"
+cert_manager_gateway_namespace: "{{ cilium_gateway_shared_namespace | default('kube-public') }}"
+cert_manager_wait_timeout: "5m"
