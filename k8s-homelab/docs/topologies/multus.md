@@ -27,12 +27,12 @@ Defined in [Errantfile.yaml](../../Errantfile.yaml) (`topologies.multus`) and [i
 | :--- | :--- | :--- | :--- | :--- |
 | `kube-control-plane` | `control-plane` | `192.168.56.10` | `192.168.58.10` | Control Plane, API Server, etcd, Cilium, Multus DS |
 | `kube-worker-1` | `worker` (4 GB RAM) | `192.168.56.21` | `192.168.58.21` | Worker Node running multi-interface Pods |
-| `service-host` | `service-host` | `192.168.56.30` | `192.168.58.30` | External Ubuntu VM running `nginx` on `192.168.58.30:80` |
+| `service-host` | `service-host` | `192.168.56.30` | `192.168.58.30` | External Ubuntu VM running `nginx` (`:80`) and `iperf3` (`:5201`) |
 
 ### Subnets
 
 - **`main` (`errbr-56`, `192.168.56.0/24`)**: Management SSH, Ansible, Kubernetes API (`192.168.56.10:6443`), and Cilium primary pod overlay (`10.1.0.0/16`).
-- **`service` (`errbr-58`, `192.168.58.0/24`)**: Dedicated secondary L2 bridge for Multus secondary attachments (`macvlan`, `ipvlan`, `bridge`). `service-host` listens on `192.168.58.30:80` and echoes the caller's source IP (`client_ip=$remote_addr`) so you can prove traffic traverses `data0` instead of `eth0`.
+- **`service` (`errbr-58`, `192.168.58.0/24`)**: Dedicated secondary L2 bridge for Multus secondary attachments (`macvlan`, `ipvlan`, `bridge`). `service-host` listens on `192.168.58.30:80` (`nginx`, echoing `client_ip=$remote_addr`) and `192.168.58.30:5201` (`iperf3 -s`) so you can prove both routing path and throughput limits over `data0`.
 
 ---
 
@@ -68,6 +68,27 @@ errant ssh kube-worker-1 -- "sudo ls -la /etc/cni/net.d/ && ls /opt/cni/bin/"
 ---
 
 ## 4. Hands-On Exercises
+
+### CNI Chaining vs. Multus Delegation (LFS2015 Ch. 6)
+
+Two CNI composition mechanisms are easy to confuse because both involve multiple plugins:
+
+- **CNI Chaining (`.conflist` `plugins` array)**: Calls plugins sequentially for the *same* network attachment,
+  passing `prevResult` forward (and tearing down in reverse order). Chained plugins (`bandwidth`, `tuning`,
+  `portmap`, `firewall`) add capabilities to an existing interface without adding another interface.
+- **Multus Delegation (`NetworkAttachmentDefinition`)**: Invokes a plugin—or an entire CNI chain—once *per* requested
+  network attachment, producing separate interfaces (`eth0`, `data0`, ...).
+
+| Dimension | CNI Chaining | Multus Delegation |
+| :--- | :--- | :--- |
+| **Configuration** | `plugins` array (`.conflist`) | `NetworkAttachmentDefinition` + pod annotation |
+| **Execution** | Sequential on one attachment (`prevResult`) | Independent call per attachment |
+| **Pod Result** | Adds capabilities to an existing interface | Adds separate interfaces (`eth0`, `data0`) |
+| **Typical Use** | Rate limiting (`bandwidth`), sysctls (`tuning`) | Connecting to distinct physical/logical networks |
+
+> **Design rule:** If a workload only needs rate limiting or a `sysctl` change on its existing interface, use CNI
+> chaining. Use Multus delegation when the workload needs to attach to a separate network, and combine both when a
+> secondary network attachment also needs chained capabilities (Exercises 2 and 3).
 
 ### Exercise 1: Attach a Secondary `macvlan` Interface & Reach `service-host`
 
@@ -211,7 +232,110 @@ kubectl exec multus-chained -- ip link show data0
 kubectl exec multus-chained -- curl -s http://192.168.58.30
 ```
 
-### Exercise 3: Troubleshooting Drills
+### Exercise 3: Bandwidth-Limited Storage Network (`bridge` + `bandwidth` Chain & `iperf3`)
+
+Simulate a rate-limited storage network attachment by combining **Multus delegation** (a secondary `data0` interface)
+with **CNI chaining** (`bridge` followed by `bandwidth`).
+
+> **Why `bridge` instead of `macvlan`?** The CNI `bandwidth` plugin applies Linux `tc` (Token Bucket Filter and
+> `ingress` qdisc) to the host-side `veth` interface (`hostInterface` in `prevResult`). It requires a `veth`-backed
+> plugin such as `bridge` or `ptp` and will fail on `macvlan`.
+
+First, measure the **unthrottled baseline** from `multus-client` (created in Exercise 1) against `iperf3-server` on
+`service-host` (`192.168.58.30:5201`):
+
+```bash
+# Baseline egress (pod -> service-host) and ingress (-R, service-host -> pod)
+kubectl --context=k8s-homelab-preprod-multus exec multus-client -- iperf3 -c 192.168.58.30 -t 5
+kubectl --context=k8s-homelab-preprod-multus exec multus-client -- iperf3 -c 192.168.58.30 -R -t 5
+```
+
+Next, create a `NetworkAttachmentDefinition` (`storage-net-limited.yaml`) using `bridge` (`stor0`) with
+`isGateway: true` and `ipMasq: true` on a dedicated routed storage CIDR (`192.168.59.0/24`) so it does not overlap
+with `ens4` (`192.168.58.21/24`), and chain the `bandwidth` plugin capped at **10 Mbps** (`10000000` bits/sec):
+
+```yaml
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: storage-net-limited
+  namespace: default
+spec:
+  config: '{
+    "cniVersion": "1.0.0",
+    "name": "storage-net-limited",
+    "plugins": [
+      {
+        "type": "bridge",
+        "bridge": "stor0",
+        "isGateway": true,
+        "ipMasq": true,
+        "ipam": {
+          "type": "host-local",
+          "subnet": "192.168.59.0/24",
+          "rangeStart": "192.168.59.10",
+          "rangeEnd": "192.168.59.50",
+          "routes": [
+            { "dst": "192.168.58.0/24" }
+          ]
+        }
+      },
+      {
+        "type": "bandwidth",
+        "ingressRate": 10000000,
+        "ingressBurst": 10000000,
+        "egressRate": 10000000,
+        "egressBurst": 10000000
+      }
+    ]
+  }'
+```
+
+```bash
+kubectl --context=k8s-homelab-preprod-multus apply -f storage-net-limited.yaml
+```
+
+Deploy a pod (`storage-client.yaml`) attached to `storage-net-limited` as `data0`:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: storage-client
+  annotations:
+    k8s.v1.cni.cncf.io/networks: '[{"name": "storage-net-limited", "interface": "data0"}]'
+spec:
+  nodeName: kube-worker-1
+  containers:
+    - name: netdrill
+      image: ghcr.io/xenos76/netdrill:latest
+      command: ["sleep", "infinity"]
+```
+
+```bash
+kubectl --context=k8s-homelab-preprod-multus apply -f storage-client.yaml
+```
+
+Verify routing, source NAT via `stor0`, the ~10 Mbps rate limit in both directions with `iperf3`, and the kernel `tc`
+qdiscs on `kube-worker-1`:
+
+```bash
+# 1. Confirm data0 has 192.168.59.10 and routes 192.168.58.0/24 via data0 (default stays on eth0)
+kubectl --context=k8s-homelab-preprod-multus exec storage-client -- ip -o -4 address
+kubectl --context=k8s-homelab-preprod-multus exec storage-client -- ip route
+
+# 2. Confirm connectivity via ipMasq (service-host sees kube-worker-1's 192.168.58.21)
+kubectl --context=k8s-homelab-preprod-multus exec storage-client -- curl -s http://192.168.58.30
+
+# 3. Measure egress and ingress throughput (expect ~9-10 Mbits/sec)
+kubectl --context=k8s-homelab-preprod-multus exec storage-client -- iperf3 -c 192.168.58.30 -t 5
+kubectl --context=k8s-homelab-preprod-multus exec storage-client -- iperf3 -c 192.168.58.30 -R -t 5
+
+# 4. Inspect the tc tbf/ingress shaping qdiscs created by the bandwidth plugin on kube-worker-1
+errant ssh kube-worker-1 -- "tc qdisc show | grep -E 'tbf|ingress'"
+```
+
+### Exercise 4: Troubleshooting Drills
 
 #### Drill A: Missing `NetworkAttachmentDefinition`
 
@@ -304,6 +428,6 @@ kubectl --context=k8s-homelab-preprod-multus exec multus-hijack-route -- nslooku
 #### Cleanup
 
 ```bash
-kubectl --context=k8s-homelab-preprod-multus delete pod multus-client multus-chained multus-missing-nad multus-missing-master multus-hijack-route --ignore-not-found
-kubectl --context=k8s-homelab-preprod-multus delete net-attach-def service-net service-net-chained broken-master-net --ignore-not-found
+kubectl --context=k8s-homelab-preprod-multus delete pod multus-client multus-chained storage-client multus-missing-nad multus-missing-master multus-hijack-route --ignore-not-found
+kubectl --context=k8s-homelab-preprod-multus delete net-attach-def service-net service-net-chained storage-net-limited broken-master-net --ignore-not-found
 ```

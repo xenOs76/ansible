@@ -43,3 +43,23 @@
     state: started
   tags:
     - service_host
+
+- name: Deploy iperf3-server systemd unit bound to service subnet IP
+  ansible.builtin.template:
+    src: iperf3-server.service.j2
+    dest: /etc/systemd/system/iperf3-server.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart iperf3-server
+  tags:
+    - service_host
+
+- name: Ensure iperf3-server service is enabled and running
+  ansible.builtin.systemd:
+    name: iperf3-server
+    enabled: true
+    state: started
+    daemon_reload: true
+  tags:
+    - service_host

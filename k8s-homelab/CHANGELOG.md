@@ -64,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Multus Bandwidth-Limited Storage Network Lab (`roles/service_host`, `docs/topologies/multus.md`)**:
+  Added an `iperf3-server` systemd service bound to `192.168.58.30:5201` on `service-host` and extended the
+  `preprod-multus` guide with a CNI chaining vs. Multus delegation breakdown and hands-on `bridge` + `bandwidth`
+  (10 Mbps) storage-network exercises measured via `iperf3` from `netdrill` pods.
 - **Multus + Cilium Dual-Network Automation & Documentation (`roles/multus`, `roles/service_host`, `roles/cilium`, `group_vars/preprod_multus.yml`, `playbooks/multus.yml`, `playbooks/site.yml`, `Makefile`, `docs/topologies/`)**:
   Completed the `preprod-multus` Errant topology automation with `cilium_cni_exclusive: false` support in `roles/cilium`,
   a minimal `roles/multus` role deploying the pinned `v4.2.4` Multus Thick DaemonSet, a `roles/service_host` role

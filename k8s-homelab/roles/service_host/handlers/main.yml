@@ -4,3 +4,9 @@
     name: nginx
     state: restarted
     daemon_reload: true
+
+- name: Restart iperf3-server
+  ansible.builtin.systemd:
+    name: iperf3-server
+    state: restarted
+    daemon_reload: true
