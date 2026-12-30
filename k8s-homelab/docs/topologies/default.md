@@ -2,6 +2,17 @@
 
 Standard single-control-plane, dual-worker Kubernetes cluster on a single private Libvirt bridge (`errbr-56`), used as the primary environment for general homelab workloads, storage subsystems, CKA/CKS labs, and rolling upgrades.
 
+## Table of Contents
+
+- [1. Context & Architecture](#1-context--architecture)
+- [2. Infrastructure & VM Inventory](#2-infrastructure--vm-inventory)
+  - [Network](#network)
+- [3. Deploying & Verifying the Topology](#3-deploying--verifying-the-topology)
+  - [Baseline Health Checks](#baseline-health-checks)
+- [4. Hands-On Verification Exercises](#4-hands-on-verification-exercises)
+  - [Exercise 1: Cross-Node Pod-to-Pod Connectivity](#exercise-1-cross-node-pod-to-pod-connectivity)
+  - [Exercise 2: Snapshot & Revert Practice](#exercise-2-snapshot--revert-practice)
+
 ---
 
 ## 1. Context & Architecture

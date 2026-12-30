@@ -1,8 +1,10 @@
 ---
 service_host_listen_ip: "{{ service_ip | default(ansible_host) }}"
 service_host_http_port: 80
+service_host_iperf3_port: 5201
+service_host_go_httpbin_version: "v2.26.0"
 service_host_packages:
-  - nginx
+  - iperf3
   - tcpdump
   - curl
   - socat

@@ -2,6 +2,16 @@
 
 Three-control-plane, single-worker Kubernetes cluster fronted by a **Keepalived VRRP Virtual IP (`192.168.56.9:8443`)** and **HAProxy** load balancer (`roles/ha_control_plane`), designed for HA control-plane failover, stacked `etcd` quorum, and multi-master upgrade drills.
 
+## Table of Contents
+
+- [1. Context & Architecture](#1-context--architecture)
+- [2. Infrastructure & VM Inventory](#2-infrastructure--vm-inventory)
+  - [Network & VIP](#network--vip)
+- [3. Deploying & Verifying the Topology](#3-deploying--verifying-the-topology)
+  - [Baseline Health Checks](#baseline-health-checks)
+- [4. Hands-On Verification Exercises](#4-hands-on-verification-exercises)
+  - [Exercise 1: Control-Plane VIP Failover](#exercise-1-control-plane-vip-failover)
+
 ---
 
 ## 1. Context & Architecture

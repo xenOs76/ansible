@@ -1,0 +1,14 @@
+[Unit]
+Description=iperf3 server bound to service-host secondary subnet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/bin/iperf3 -s -B {{ service_host_listen_ip }} -p {{ service_host_iperf3_port }}
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
