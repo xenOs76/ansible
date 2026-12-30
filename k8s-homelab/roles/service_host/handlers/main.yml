@@ -1,7 +1,7 @@
 ---
-- name: Restart nginx
+- name: Restart go-httpbin
   ansible.builtin.systemd:
-    name: nginx
+    name: go-httpbin
     state: restarted
     daemon_reload: true
 

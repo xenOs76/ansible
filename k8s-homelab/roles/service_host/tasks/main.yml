@@ -1,5 +1,11 @@
 ---
-- name: Install service-host packages (nginx and network diagnostics)
+- name: Determine system architecture for go-httpbin
+  ansible.builtin.set_fact:
+    service_host_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+  tags:
+    - service_host
+
+- name: Install service-host packages (iperf3 and network diagnostics)
   ansible.builtin.apt:
     name: "{{ service_host_packages }}"
     state: present
@@ -8,39 +14,88 @@
   tags:
     - service_host
 
-- name: Remove default nginx site to avoid port 80 conflicts
-  ansible.builtin.file:
-    path: /etc/nginx/sites-enabled/default
-    state: absent
-  notify: Restart nginx
+- name: Gather service facts to disable legacy nginx if present
+  ansible.builtin.service_facts:
   tags:
     - service_host
 
-- name: Deploy service-host nginx configuration bound to service subnet IP
+- name: Stop and disable legacy nginx service if installed
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: false
+    state: stopped
+  when: "'nginx.service' in ansible_facts.services"
+  tags:
+    - service_host
+
+- name: Remove legacy service-host nginx site files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/nginx/sites-enabled/service-host.conf
+    - /etc/nginx/sites-available/service-host.conf
+  tags:
+    - service_host
+
+- name: Check installed go-httpbin binary
+  ansible.builtin.stat:
+    path: /usr/local/bin/go-httpbin
+  register: service_host_go_httpbin_bin
+  tags:
+    - service_host
+
+- name: Read installed go-httpbin version marker
+  ansible.builtin.command: cat /etc/go-httpbin.version
+  register: service_host_go_httpbin_installed_version
+  failed_when: false
+  changed_when: false
+  tags:
+    - service_host
+
+- name: Install or upgrade go-httpbin binary
+  when: >-
+    not service_host_go_httpbin_bin.stat.exists
+    or (service_host_go_httpbin_installed_version.stdout | default('') | trim) != service_host_go_httpbin_version
+  tags:
+    - service_host
+  block:
+    - name: Download and extract go-httpbin binary
+      ansible.builtin.unarchive:
+        src: >-
+          https://github.com/mccutchen/go-httpbin/releases/download/{{ service_host_go_httpbin_version }}/go-httpbin-linux-{{ service_host_arch }}.tar.gz
+        dest: /usr/local/bin
+        include:
+          - go-httpbin
+        remote_src: true
+        mode: "0755"
+      notify: Restart go-httpbin
+
+    - name: Record installed go-httpbin version
+      ansible.builtin.copy:
+        dest: /etc/go-httpbin.version
+        content: "{{ service_host_go_httpbin_version }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+- name: Deploy go-httpbin systemd unit bound to service subnet IP
   ansible.builtin.template:
-    src: service-host-nginx.conf.j2
-    dest: /etc/nginx/sites-available/service-host.conf
+    src: go-httpbin.service.j2
+    dest: /etc/systemd/system/go-httpbin.service
     owner: root
     group: root
     mode: "0644"
-  notify: Restart nginx
+  notify: Restart go-httpbin
   tags:
     - service_host
 
-- name: Enable service-host nginx site
-  ansible.builtin.file:
-    src: /etc/nginx/sites-available/service-host.conf
-    dest: /etc/nginx/sites-enabled/service-host.conf
-    state: link
-  notify: Restart nginx
-  tags:
-    - service_host
-
-- name: Ensure nginx service is enabled and running
+- name: Ensure go-httpbin service is enabled and running
   ansible.builtin.systemd:
-    name: nginx
+    name: go-httpbin
     enabled: true
     state: started
+    daemon_reload: true
   tags:
     - service_host
 
