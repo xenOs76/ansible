@@ -1,0 +1,15 @@
+---
+- name: Restart Cilium agent DaemonSet
+  ansible.builtin.command: >-
+    kubectl -n kube-system rollout restart daemonset/cilium
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  changed_when: true
+
+- name: Wait for Cilium agent DaemonSet rollout
+  ansible.builtin.command: >-
+    kubectl -n kube-system rollout status daemonset/cilium
+    --timeout={{ cilium_wait_duration }}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  changed_when: false

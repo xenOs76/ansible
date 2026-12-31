@@ -11,6 +11,7 @@ ha_control_plane_metrics_port: 8405
 cluster_name: "k8s-homelab-preprod-ha"
 k8s_context_name: "k8s-homelab-preprod-ha"
 k8s_user_name: "k8s-homelab-preprod-ha-admin"
+cilium_gateway_shared_lb_ip: "192.168.56.200"
 
 # Rook Ceph preprod-ha storage node and device configuration
 rook_ceph_storage_node: "kube-cp-1"

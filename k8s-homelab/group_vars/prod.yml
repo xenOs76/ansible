@@ -25,6 +25,7 @@ cilium_gateway_shared_lb_ip: "192.168.1.150"
 
 # cert-manager Let's Encrypt DNS-01 via franti PowerDNS in production
 cert_manager_issuer_mode: "letsencrypt"
+cert_manager_domain_suffix: "k8s.os76.xyz"
 
 # Disable shared inter-node SSH private key distribution in production
 common_inter_node_ssh_enabled: false

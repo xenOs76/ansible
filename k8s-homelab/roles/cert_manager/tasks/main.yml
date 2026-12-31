@@ -10,6 +10,20 @@
     - cert_manager
     - tls
 
+- name: Normalize DNS-01 recursive nameservers to <ip>:<port> format
+  ansible.builtin.set_fact:
+    cert_manager_normalized_resolvers: >-
+      {{
+        (cert_manager_pdns_resolvers | default('') | string).split(',')
+        | map('trim')
+        | reject('equalto', '')
+        | map('regex_replace', '^([^:]+)$', '\1:53')
+        | join(',')
+      }}
+  tags:
+    - cert_manager
+    - tls
+
 - name: Check cert-manager Helm release status
   ansible.builtin.command: helm status cert-manager -n {{ cert_manager_namespace }}
   environment:
@@ -17,6 +31,20 @@
   register: cert_manager_release_status
   failed_when: false
   changed_when: false
+  tags:
+    - cert_manager
+    - tls
+
+- name: Check current cert-manager deployment args for extraArgs drift
+  ansible.builtin.command: >-
+    kubectl get deployment cert-manager -n {{ cert_manager_namespace }}
+    -o jsonpath='{.spec.template.spec.containers[0].args}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cert_manager_current_args
+  failed_when: false
+  changed_when: false
+  when: cert_manager_release_status.rc == 0
   tags:
     - cert_manager
     - tls
@@ -29,12 +57,24 @@
     --version {{ cert_manager_chart_version }}
     --set crds.enabled=true
     --set config.enableGatewayAPI=true
-    {% if (cert_manager_pdns_resolvers | default('')) | length > 0 %}
-    --set 'extraArgs={--dns01-recursive-nameservers={{ cert_manager_pdns_resolvers }},--dns01-recursive-nameservers-only}'
+    {% if (cert_manager_issuer_mode == 'letsencrypt') and ((cert_manager_normalized_resolvers | default('')) | length > 0) %}
+    --set-json 'extraArgs=["--dns01-recursive-nameservers={{ cert_manager_normalized_resolvers }}","--dns01-recursive-nameservers-only"]'
+    {% else %}
+    --set-json 'extraArgs=[]'
     {% endif %}
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
-  when: cert_manager_release_status.rc != 0
+  when: >-
+    cert_manager_release_status.rc != 0
+    or (
+      (cert_manager_issuer_mode == 'letsencrypt')
+      and ((cert_manager_normalized_resolvers | default('')) | length > 0)
+      and (('--dns01-recursive-nameservers=' ~ cert_manager_normalized_resolvers) not in (cert_manager_current_args.stdout | default('')))
+    )
+    or (
+      (cert_manager_issuer_mode != 'letsencrypt' or (cert_manager_normalized_resolvers | default('') | length) == 0)
+      and ('--dns01-recursive-nameservers=' in (cert_manager_current_args.stdout | default('')))
+    )
   changed_when: true
   tags:
     - cert_manager
@@ -156,6 +196,29 @@
     - cert_manager
     - tls
   block:
+    - name: Check if shared Gateway TLS secret is already managed by cert-manager
+      ansible.builtin.command: >-
+        kubectl get secret {{ cert_manager_gateway_tls_secret }}
+        -n {{ cert_manager_gateway_namespace }}
+        -o jsonpath='{.metadata.annotations.cert-manager\.io/certificate-name}'
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: cert_manager_gw_secret_owner
+      failed_when: false
+      changed_when: false
+
+    - name: Remove unmanaged bootstrap TLS secret before cert-manager issuance
+      ansible.builtin.command: >-
+        kubectl delete secret {{ cert_manager_gateway_tls_secret }}
+        -n {{ cert_manager_gateway_namespace }}
+        --ignore-not-found
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      when:
+        - cert_manager_gw_secret_owner.rc == 0
+        - (cert_manager_gw_secret_owner.stdout | default('') | trim) | length == 0
+      changed_when: true
+
     - name: Template shared Gateway Certificate manifest
       ansible.builtin.template:
         src: shared-gateway-certificate.yaml.j2

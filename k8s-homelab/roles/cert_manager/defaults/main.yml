@@ -14,7 +14,8 @@ cert_manager_pdns_secret_name: "pdns-api-key"
 cert_manager_pdns_server_url: "{{ caddy_powerdns_server_url | default('http://192.168.1.1:8081') }}"
 cert_manager_pdns_api_token: "{{ caddy_powerdns_api_token | default('') }}"
 cert_manager_pdns_resolvers: "{{ caddy_resolvers | default('') }}"
-cert_manager_domain_suffix: "{{ 'k8s-pre.os76.xyz' if ('preprod' in groups) else 'k8s.os76.xyz' }}"
+cert_manager_domain_suffix: >-
+  {{ 'k8s-pre.os76.xyz' if (((environment_name | default('')) is match('^preprod')) or ('preprod' in groups)) else 'k8s.os76.xyz' }}
 cert_manager_gateway_domains:
   - "*.{{ cert_manager_domain_suffix }}"
   - "{{ cert_manager_domain_suffix }}"

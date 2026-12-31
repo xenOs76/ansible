@@ -363,6 +363,9 @@
         ((cilium_l2_check.stdout | default('', true) | trim) or 'false')
         != ('true' if (cilium_l2_announcements_enabled | bool) else 'false')
       )
+  notify:
+    - Restart Cilium agent DaemonSet
+    - Wait for Cilium agent DaemonSet rollout
   changed_when: true
   tags:
     - cni
@@ -370,6 +373,12 @@
     - gateway-api
     - mutual-auth
     - encryption
+
+- name: Flush handlers to restart Cilium agent before readiness checks
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - cni
+    - cilium
 
 - name: Wait for Cilium deployment to be ready
   ansible.builtin.command: >-
