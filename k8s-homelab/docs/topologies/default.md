@@ -19,8 +19,8 @@ Standard single-control-plane, dual-worker Kubernetes cluster on a single privat
 
 The `default` topology mirrors a classic 3-node cluster:
 
-1. **Single Control Plane (`kube-control-plane`)**: Runs `kube-apiserver` (`:6443`), `etcd`, `kube-controller-manager`, `kube-scheduler`, `cert-manager` (`*.k8s-pre.os76.xyz`), and optional storage servers (NFS, Rook-Ceph backed by `/dev/vdb`, iSCSI).
-1. **Two Workers (`kube-worker-1`, `kube-worker-2`)**: Each provisioned with 4 GB RAM and 2 vCPUs for multi-node scheduling, PodDisruptionBudget/TopologySpread drills, CNI pod-to-pod eBPF traffic, and **Cilium L2 LoadBalancer** announcements (`192.168.56.200:80/443` on `ens3`/`eth1` for `shared-gateway` / `lb.k8s-pre.os76.xyz`).
+1. **Single Control Plane (`kube-control-plane`)**: Runs `kube-apiserver` (`:6443`), `etcd`, `kube-controller-manager`, `kube-scheduler`, and optional storage servers (NFS, Rook-Ceph backed by `/dev/vdb`, iSCSI).
+1. **Two Workers (`kube-worker-1`, `kube-worker-2`)**: Each provisioned with 4 GB RAM and 2 vCPUs for multi-node scheduling, PodDisruptionBudget/TopologySpread drills, CNI pod-to-pod eBPF traffic, `cert-manager` (`*.k8s-pre.os76.xyz`), and **Cilium L2 LoadBalancer** announcements (`192.168.56.200:80/443` on `ens3`/`eth1` for `shared-gateway` / `lb.k8s-pre.os76.xyz`).
 1. **Golden Image Bootstrapping**: Both `control-plane` and `worker` profiles boot from `k8s-node-1.37-golden` (pre-baked with `common`, `containerd`, and pinned `kubeadm`/`kubelet`/`kubectl` `1.37.0-1.1`).
 
 ![Default Topology Architecture](../images/default-topology-architecture.jpg)
@@ -33,7 +33,7 @@ Defined in [Errantfile.yaml](../../Errantfile.yaml) (`topologies.default`), [inv
 
 | Node Name | Profile | IP (`errbr-56`) | Resources | Role |
 | :--- | :--- | :--- | :--- | :--- |
-| `kube-control-plane` | `control-plane` | `192.168.56.10` | 2 vCPU, 4 GB RAM, 25 GB root + 20 GB `/dev/vdb` | Control Plane, API Server (`:6443`), etcd, `cert-manager`, NFS, Rook-Ceph |
+| `kube-control-plane` | `control-plane` | `192.168.56.10` | 2 vCPU, 4 GB RAM, 25 GB root + 20 GB `/dev/vdb` | Control Plane, API Server (`:6443`), etcd, NFS, Rook-Ceph |
 | `kube-worker-1` | `worker` | `192.168.56.21` | 2 vCPU, 4 GB RAM, 25 GB root | Worker Node |
 | `kube-worker-2` | `worker` | `192.168.56.22` | 2 vCPU, 4 GB RAM, 25 GB root | Worker Node |
 

@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Environment-Scoped Certificate Domains & Preprod LB IP Pinning (`inventory/preprod-multus/hosts.ini`, `group_vars/`, `roles/cilium`, `roles/cert_manager`, `roles/caddy`)**:
+- **Environment-Scoped Certificate Domains & Preprod LB IP Pinning**:
   Added `[preprod:children]` to `inventory/preprod-multus/hosts.ini`, updated `cert_manager_domain_suffix` and
   `caddy_domain_suffix` to match `environment_name` (`^preprod`) as well as `groups` so all preprod topologies issue
   certificates for `k8s-pre.os76.xyz` while `prod` manages `k8s.os76.xyz`, scoped Cilium bootstrap TLS CN/SANs to
@@ -77,7 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Cilium Bare-Metal L2 LoadBalancer & `cert-manager` TLS Automation (`roles/cilium`, `roles/cert_manager`, `playbooks/cert_manager.yml`, `playbooks/site.yml`, `group_vars/`)**:
+- **Cilium Bare-Metal L2 LoadBalancer & `cert-manager` TLS Automation**:
   Enabled Cilium LB-IPAM (`CiliumLoadBalancerIPPool`) and L2 Announcements (`CiliumL2AnnouncementPolicy`) on worker
   nodes (`192.168.1.150/32` on `prod`, `192.168.56.200/29` on `preprod`), switched `shared-gateway` and Cilium Ingress
   to `LoadBalancer` (`80`/`443`), added `roles/cert_manager` (`selfsigned-issuer` in `preprod`; Let's Encrypt DNS-01

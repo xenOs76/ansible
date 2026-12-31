@@ -31,6 +31,7 @@
   register: cert_manager_release_status
   failed_when: false
   changed_when: false
+  run_once: true
   tags:
     - cert_manager
     - tls
@@ -44,6 +45,7 @@
   register: cert_manager_current_args
   failed_when: false
   changed_when: false
+  run_once: true
   when: cert_manager_release_status.rc == 0
   tags:
     - cert_manager
@@ -64,12 +66,14 @@
     {% endif %}
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
+  run_once: true
   when: >-
     cert_manager_release_status.rc != 0
     or (
       (cert_manager_issuer_mode == 'letsencrypt')
       and ((cert_manager_normalized_resolvers | default('')) | length > 0)
-      and (('--dns01-recursive-nameservers=' ~ cert_manager_normalized_resolvers) not in (cert_manager_current_args.stdout | default('')))
+      and (('"--dns01-recursive-nameservers=' ~ cert_manager_normalized_resolvers ~ '"')
+           not in (cert_manager_current_args.stdout | default('')))
     )
     or (
       (cert_manager_issuer_mode != 'letsencrypt' or (cert_manager_normalized_resolvers | default('') | length) == 0)
@@ -87,6 +91,7 @@
     --timeout={{ cert_manager_wait_timeout }}
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
+  run_once: true
   loop:
     - cert-manager
     - cert-manager-webhook
@@ -116,20 +121,14 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       register: cert_manager_pdns_repo_add
+      run_once: true
       changed_when: "'has been added' in cert_manager_pdns_repo_add.stdout"
 
     - name: Update Helm repository cache for cert-manager-webhook-pdns
       ansible.builtin.command: helm repo update cert-manager-webhook-pdns
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
-      changed_when: false
-
-    - name: Check cert-manager-webhook-pdns Helm release status
-      ansible.builtin.command: helm status cert-manager-webhook-pdns -n {{ cert_manager_namespace }}
-      environment:
-        KUBECONFIG: /etc/kubernetes/admin.conf
-      register: cert_manager_pdns_release_status
-      failed_when: false
+      run_once: true
       changed_when: false
 
     - name: Install or upgrade cert-manager-webhook-pdns Helm chart
@@ -138,11 +137,12 @@
         cert-manager-webhook-pdns/cert-manager-webhook-pdns
         --namespace {{ cert_manager_namespace }}
         --version {{ cert_manager_pdns_webhook_chart_version }}
+        --set certManager.namespace={{ cert_manager_namespace }}
         --set groupName={{ cert_manager_pdns_webhook_group_name }}
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
-      when: cert_manager_pdns_release_status.rc != 0
-      changed_when: true
+      run_once: true
+      changed_when: false
 
     - name: Wait for cert-manager-webhook-pdns deployment to become ready
       ansible.builtin.command: >-
@@ -151,6 +151,7 @@
         --timeout={{ cert_manager_wait_timeout }}
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
+      run_once: true
       changed_when: false
 
     - name: Apply PowerDNS API token secret for cert-manager webhook
@@ -167,6 +168,7 @@
             key: "{{ cert_manager_pdns_api_token }}"
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
+      run_once: true
       no_log: true
       changed_when: false
 
@@ -185,6 +187,7 @@
   ansible.builtin.command: kubectl apply -f {{ cert_manager_manifests_dir }}/cluster-issuers.yaml
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
+  run_once: true
   changed_when: false
   tags:
     - cert_manager
@@ -204,6 +207,7 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       register: cert_manager_gw_secret_owner
+      run_once: true
       failed_when: false
       changed_when: false
 
@@ -214,6 +218,7 @@
         --ignore-not-found
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
+      run_once: true
       when:
         - cert_manager_gw_secret_owner.rc == 0
         - (cert_manager_gw_secret_owner.stdout | default('') | trim) | length == 0
@@ -231,6 +236,7 @@
       ansible.builtin.command: kubectl apply -f {{ cert_manager_manifests_dir }}/shared-gateway-certificate.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
+      run_once: true
       changed_when: false
 
     - name: Wait for shared Gateway Certificate to be ready
@@ -240,4 +246,5 @@
         --timeout={{ cert_manager_wait_timeout }}
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
+      run_once: true
       changed_when: false

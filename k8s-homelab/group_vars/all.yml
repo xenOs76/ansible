@@ -61,7 +61,9 @@ cilium_l2_interfaces:
   - "^eth1$"
   - "^ens3$"
 cilium_lb_ip_pool_cidrs:
-  - "192.168.56.200/29"
+  - "192.168.56.201/32"
+  - "192.168.56.202/31"
+  - "192.168.56.204/30"
 cilium_k8s_client_rate_limit_qps: 10
 cilium_k8s_client_rate_limit_burst: 20
 cilium_gateway_api_enabled: true
