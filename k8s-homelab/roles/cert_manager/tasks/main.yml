@@ -170,7 +170,7 @@
             namespace: {{ cert_manager_namespace }}
           type: Opaque
           stringData:
-            key: "{{ cert_manager_pdns_api_token }}"
+            key: {{ cert_manager_pdns_api_token | string | to_json }}
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       run_once: true
