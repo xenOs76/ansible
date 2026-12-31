@@ -12,7 +12,7 @@ featuring multi-topology clusters, staged VM provisioning, and hands-on training
 | Component | Technology | Description |
 | :--- | :--- | :--- |
 | **Cluster Topology** | Kubernetes 1.37+ (upgradeable to 1.38), Ubuntu 26.04 | Multi-topology Libvirt/KVM automation (`default`, `ha`, `multus`) with golden image bootstrapping |
-| **Networking & Ingress** | Cilium (eBPF) + Multus + Caddy | Gateway API (NodePort 30080/30443), Ingress (NodePort 31080), SPIRE mutual auth, and optional Multus dual-network attachments |
+| **Networking & Ingress** | Cilium (eBPF) + L2 LB + Multus + `cert-manager` | Cilium L2 LoadBalancer (`192.168.56.200/29`), Gateway API (`shared-gateway` `:80/:443`), `cert-manager` TLS (`*.k8s-pre.os76.xyz` / `*.k8s.os76.xyz`), SPIRE mutual auth, and optional Multus dual-network attachments |
 | **Security & Isolation** | Kubernetes User Namespaces (GA) & CKS Suite | Pod user namespaces, zero-trust NetworkPolicies, AppArmor, Seccomp, gVisor, Hubble UI, Trivy Operator, and `kube-bench` |
 | **Storage Architecture** | Kernel NFS, Rook-Ceph, iSCSI | Core baseline NFS storage (`/srv/nfsroot`) with on-demand Ceph and iSCSI targets |
 | **CKA Staged Provisioning** | 4-Stage VM Lifecycle & `disk-live` Snapshots | Intermediate staging (Bare, CRI, CP-only, Ready) with sub-second online Libvirt snapshots |
@@ -28,9 +28,9 @@ for the full overview and topology switching commands.
 
 | Topology | Nodes | Subnets & Bridges | Primary Use Cases | Guide & Diagram |
 | :--- | :--- | :--- | :--- | :--- |
-| **`default`** (`preprod`) | 1 Control Plane + 2 Workers | `192.168.56.0/24` (`errbr-56`) | General homelab, CKA/CKS labs, Cilium, Caddy, NFS, Rook-Ceph, iSCSI, upgrades | [Guide](./k8s-homelab/docs/topologies/default.md) · [Diagram](./k8s-homelab/docs/images/default-topology-architecture.jpg) |
-| **`ha`** (`preprod-ha`) | 3 Control Planes + 1 Worker | `192.168.56.0/24` (`errbr-56`), VIP `192.168.56.9:8443` | HA API server, Keepalived + HAProxy failover, stacked `etcd` quorum | [Guide](./k8s-homelab/docs/topologies/ha.md) · [Diagram](./k8s-homelab/docs/images/ha-topology-architecture.jpg) |
-| **`multus`** (`preprod-multus`) | 1 Control Plane + 1 Worker + 1 `service-host` | `192.168.56.0/24` (`errbr-56`) + `192.168.58.0/24` (`errbr-58`) | CKNE multi-interface pods, Cilium (`cni.exclusive=false`) + Multus, CNI chaining | [Guide](./k8s-homelab/docs/topologies/multus.md) · [Diagram](./k8s-homelab/docs/images/multus-topology-architecture.jpg) |
+| **`default`** (`preprod`) | 1 Control Plane + 2 Workers | `192.168.56.0/24` (`errbr-56`), LB `192.168.56.200` | General homelab, CKA/CKS labs, Cilium L2 LB, `cert-manager`, NFS, Rook-Ceph, iSCSI, upgrades | [Guide](./k8s-homelab/docs/topologies/default.md) · [Diagram](./k8s-homelab/docs/images/default-topology-architecture.jpg) |
+| **`ha`** (`preprod-ha`) | 3 Control Planes + 1 Worker | `192.168.56.0/24` (`errbr-56`), API VIP `192.168.56.9:8443`, LB `192.168.56.200` | HA API server, Keepalived + HAProxy failover, stacked `etcd` quorum | [Guide](./k8s-homelab/docs/topologies/ha.md) · [Diagram](./k8s-homelab/docs/images/ha-topology-architecture.jpg) |
+| **`multus`** (`preprod-multus`) | 1 Control Plane + 1 Worker + 1 `service-host` | `192.168.56.0/24` (`errbr-56`, LB `192.168.56.200`) + `192.168.58.0/24` (`errbr-58`) | CKNE multi-interface pods, Cilium (`cni.exclusive=false`) + Multus, CNI chaining | [Guide](./k8s-homelab/docs/topologies/multus.md) · [Diagram](./k8s-homelab/docs/images/multus-topology-architecture.jpg) |
 
 ```bash
 cd k8s-homelab
