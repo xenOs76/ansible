@@ -8,6 +8,7 @@ apiserver_bind_port: 6443
 cluster_name: "k8s-homelab-preprod-multus"
 k8s_context_name: "k8s-homelab-preprod-multus"
 k8s_user_name: "k8s-homelab-preprod-multus-admin"
+cilium_gateway_shared_lb_ip: "192.168.56.200"
 
 # Allow Multus (00-multus.conf) to coexist with Cilium CNI
 cilium_cni_exclusive: false

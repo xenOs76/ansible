@@ -6,7 +6,7 @@ Three-control-plane, single-worker Kubernetes cluster fronted by a **Keepalived 
 
 - [1. Context & Architecture](#1-context--architecture)
 - [2. Infrastructure & VM Inventory](#2-infrastructure--vm-inventory)
-  - [Network & VIP](#network--vip)
+  - [Network & VIPs](#network--vips)
 - [3. Deploying & Verifying the Topology](#3-deploying--verifying-the-topology)
   - [Baseline Health Checks](#baseline-health-checks)
 - [4. Hands-On Verification Exercises](#4-hands-on-verification-exercises)
@@ -21,7 +21,7 @@ In a single-master cluster, losing the control plane makes the Kubernetes API un
 1. **Keepalived VRRP VIP (`192.168.56.9`)**: `kube-cp-1`, `kube-cp-2`, and `kube-cp-3` participate in a VRRP group; one node holds `192.168.56.9` as `MASTER` while the others act as `BACKUP`.
 1. **HAProxy Load Balancer (`:8443`)**: Runs on all three control-plane nodes, listening on `192.168.56.9:8443` and health-checking local/peer `kube-apiserver` instances (`:6443`), with Prometheus metrics exposed on `:8405`.
 1. **Stacked `etcd` Quorum**: Each control-plane node runs a stacked `etcd` member (`3` members = tolerates `1` node failure).
-1. **Worker Node (`kube-worker-1`)**: Joins against the VIP (`192.168.56.9:8443`) rather than an individual control-plane IP.
+1. **Worker Node (`kube-worker-1`)**: Joins against the API VIP (`192.168.56.9:8443`) and runs Cilium eBPF + L2 Announcements (`192.168.56.200:80/443` for `shared-gateway` / `lb.k8s-pre.os76.xyz`) with `cert-manager` TLS (`*.k8s-pre.os76.xyz`).
 
 ![HA Topology Architecture](../images/ha-topology-architecture.jpg)
 
@@ -38,9 +38,10 @@ Defined in [Errantfile.yaml](../../Errantfile.yaml) (`topologies.ha`), [inventor
 | `kube-cp-3` | `control-plane` | `192.168.56.12` | 2 vCPU, 2.5 GB RAM, 25 GB root | Control Plane 3, HAProxy + Keepalived, stacked etcd |
 | `kube-worker-1` | `worker` | `192.168.56.21` | 2 vCPU, 2 GB RAM, 25 GB root | Worker Node |
 
-### Network & VIP
+### Network & VIPs
 
 - **`main` (`errbr-56`, `192.168.56.0/24`)**: Management SSH, Kubernetes API VIP (`192.168.56.9:8443`), HAProxy metrics (`:8405`), and Cilium Pod CIDR (`10.1.0.0/16`).
+- **Cilium L2 LoadBalancer (`192.168.56.200/29`)**: `CiliumLoadBalancerIPPool/homelab-lb-pool` + `CiliumL2AnnouncementPolicy/homelab-l2-policy` (`^eth1$`, `^ens3$`) expose `Gateway/shared-gateway` (`kube-public`) at `192.168.56.200:80/443` (`lb.k8s-pre.os76.xyz`).
 
 ---
 
@@ -67,6 +68,10 @@ kubectl --context=k8s-homelab-preprod-ha get nodes -o wide
 
 # Verify kubeconfig targets the HA VIP (192.168.56.9:8443)
 kubectl --context=k8s-homelab-preprod-ha cluster-info
+
+# Verify Cilium L2 LoadBalancer VIP (192.168.56.200) & Gateway
+kubectl --context=k8s-homelab-preprod-ha -n kube-public get gateway shared-gateway
+kubectl --context=k8s-homelab-preprod-ha -n kube-system get lease | grep l2announce
 
 # Verify stacked etcd 3-member quorum on kube-cp-1
 errant ssh kube-cp-1 -- "sudo ETCDCTL_API=3 etcdctl \

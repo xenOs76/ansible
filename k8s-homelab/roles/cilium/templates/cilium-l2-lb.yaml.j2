@@ -1,0 +1,49 @@
+---
+{% set reserved_cidr = (cilium_gateway_shared_lb_ip ~ '/32') if ((cilium_gateway_shared_lb_ip | default('')) | length > 0) else '' %}
+{% set remaining_cidrs = (cilium_lb_ip_pool_cidrs | reject('equalto', reserved_cidr) | list) if (reserved_cidr | length > 0) else cilium_lb_ip_pool_cidrs %}
+{% if (cilium_gateway_shared_lb_ip | default('')) | length > 0 %}
+apiVersion: cilium.io/v2alpha1
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: shared-gateway-lb-pool
+  labels:
+    app.kubernetes.io/part-of: cilium
+spec:
+  blocks:
+    - cidr: "{{ cilium_gateway_shared_lb_ip }}/32"
+  serviceSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: "{{ cilium_gateway_shared_name }}"
+---
+{% endif %}
+{% if remaining_cidrs | length > 0 %}
+apiVersion: cilium.io/v2alpha1
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: homelab-lb-pool
+  labels:
+    app.kubernetes.io/part-of: cilium
+spec:
+  blocks:
+{% for cidr in remaining_cidrs %}
+    - cidr: "{{ cidr }}"
+{% endfor %}
+---
+{% endif %}
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: homelab-l2-policy
+  labels:
+    app.kubernetes.io/part-of: cilium
+spec:
+  interfaces:
+{% for iface in cilium_l2_interfaces %}
+    - "{{ iface }}"
+{% endfor %}
+  nodeSelector:
+    matchExpressions:
+      - key: node-role.kubernetes.io/control-plane
+        operator: DoesNotExist
+  externalIPs: {{ 'true' if (cilium_l2_external_ips_enabled | bool) else 'false' }}
+  loadBalancerIPs: true

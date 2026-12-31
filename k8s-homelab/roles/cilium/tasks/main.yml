@@ -77,6 +77,7 @@
   tags:
     - cni
     - cilium
+    - l2-lb
 
 - name: Install Cilium CNI in cluster
   ansible.builtin.command: >-
@@ -93,8 +94,15 @@
     --set ingressController.default={{ 'true' if (cilium_ingress_default | bool) else 'false' }}
     --set ingressController.loadbalancerMode=shared
     --set ingressController.service.type={{ cilium_ingress_service_type }}
+    {% if cilium_ingress_service_type == 'NodePort' %}
     --set ingressController.service.insecureNodePort={{ cilium_ingress_http_port }}
     --set ingressController.service.secureNodePort={{ cilium_ingress_https_port }}
+    {% endif %}
+    {% endif %}
+    {% if cilium_l2_announcements_enabled | bool %}
+    --set l2announcements.enabled=true
+    --set k8sClientRateLimit.qps={{ cilium_k8s_client_rate_limit_qps }}
+    --set k8sClientRateLimit.burst={{ cilium_k8s_client_rate_limit_burst }}
     {% endif %}
     {% if cilium_gateway_api_enabled | bool %}
     --set gatewayAPI.enabled=true
@@ -141,6 +149,7 @@
   tags:
     - cni
     - cilium
+    - l2-lb
 
 - name: Check if Cilium Gateway API or Ingress needs upgrade
   ansible.builtin.command: kubectl get gatewayclass cilium
@@ -150,12 +159,14 @@
   failed_when: false
   changed_when: false
   when:
+    - cilium_status_check is defined
     - cilium_status_check.rc == 0
     - cilium_gateway_api_enabled | bool
   tags:
     - cni
     - cilium
     - gateway-api
+    - l2-lb
 
 - name: Check current Cilium Gateway API hostNetwork configuration
   ansible.builtin.command: >-
@@ -167,12 +178,14 @@
   failed_when: false
   changed_when: false
   when:
+    - cilium_status_check is defined
     - cilium_status_check.rc == 0
     - cilium_gateway_api_enabled | bool
   tags:
     - cni
     - cilium
     - gateway-api
+    - l2-lb
 
 - name: Check current Cilium mutual authentication configuration
   ansible.builtin.command: >-
@@ -188,6 +201,7 @@
     - cni
     - cilium
     - mutual-auth
+    - l2-lb
 
 - name: Check current Cilium SPIRE server runAsUser configuration
   ansible.builtin.command: >-
@@ -206,6 +220,7 @@
     - cni
     - cilium
     - mutual-auth
+    - l2-lb
 
 - name: Check current Cilium transparent encryption configuration
   ansible.builtin.command: >-
@@ -225,6 +240,7 @@
     - cni
     - cilium
     - encryption
+    - l2-lb
 
 - name: Check current Cilium CNI exclusive configuration
   ansible.builtin.command: >-
@@ -240,6 +256,37 @@
     - cni
     - cilium
     - multus
+    - l2-lb
+
+- name: Check current Cilium L2 announcements configuration
+  ansible.builtin.command: >-
+    kubectl get configmap cilium-config -n kube-system
+    -o jsonpath='{.data.enable-l2-announcements}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_l2_check
+  failed_when: false
+  changed_when: false
+  when: cilium_status_check.rc == 0
+  tags:
+    - cni
+    - cilium
+    - l2-lb
+
+- name: Check current Cilium k8s client rate limit configuration
+  ansible.builtin.command: >-
+    kubectl get configmap cilium-config -n kube-system
+    -o jsonpath='{.data.k8s-client-qps},{.data.k8s-client-burst}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: cilium_rate_limit_check
+  failed_when: false
+  changed_when: false
+  when: cilium_status_check.rc == 0
+  tags:
+    - cni
+    - cilium
+    - l2-lb
 
 - name: Upgrade Cilium in cluster to target version and reconcile features
   ansible.builtin.command: >-
@@ -256,8 +303,17 @@
     --set ingressController.default={{ 'true' if (cilium_ingress_default | bool) else 'false' }}
     --set ingressController.loadbalancerMode=shared
     --set ingressController.service.type={{ cilium_ingress_service_type }}
+    {% if cilium_ingress_service_type == 'NodePort' %}
     --set ingressController.service.insecureNodePort={{ cilium_ingress_http_port }}
     --set ingressController.service.secureNodePort={{ cilium_ingress_https_port }}
+    {% endif %}
+    {% endif %}
+    {% if cilium_l2_announcements_enabled | bool %}
+    --set l2announcements.enabled=true
+    --set k8sClientRateLimit.qps={{ cilium_k8s_client_rate_limit_qps }}
+    --set k8sClientRateLimit.burst={{ cilium_k8s_client_rate_limit_burst }}
+    {% else %}
+    --set l2announcements.enabled=false
     {% endif %}
     {% if cilium_gateway_api_enabled | bool %}
     --set gatewayAPI.enabled=true
@@ -293,6 +349,7 @@
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
   when:
+    - cilium_status_check is defined
     - cilium_status_check.rc == 0
     - >-
       ('cilium image (running): ' ~ cilium_chart_version) not in (cilium_running_version_check.stdout | default(''))
@@ -326,6 +383,19 @@
         ((cilium_cni_exclusive_check.stdout | default('', true) | trim) or 'true')
         != ('true' if (cilium_cni_exclusive | bool) else 'false')
       )
+      or (
+        ((cilium_l2_check.stdout | default('', true) | trim) or 'false')
+        != ('true' if (cilium_l2_announcements_enabled | bool) else 'false')
+      )
+      or (
+        (cilium_l2_announcements_enabled | bool)
+        and ((cilium_rate_limit_check.stdout | default('', true) | trim)
+             != ((cilium_k8s_client_rate_limit_qps | string) ~ ',' ~ (cilium_k8s_client_rate_limit_burst | string)))
+      )
+  run_once: true
+  notify:
+    - Restart Cilium agent DaemonSet
+    - Wait for Cilium agent DaemonSet rollout
   changed_when: true
   tags:
     - cni
@@ -333,6 +403,14 @@
     - gateway-api
     - mutual-auth
     - encryption
+    - l2-lb
+
+- name: Flush handlers to restart Cilium agent before readiness checks
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - cni
+    - cilium
+    - l2-lb
 
 - name: Wait for Cilium deployment to be ready
   ansible.builtin.command: >-
@@ -400,6 +478,59 @@
         KUBECONFIG: /etc/kubernetes/admin.conf
       changed_when: false
 
+- name: Deploy Cilium LB-IPAM pool and L2 announcement policy
+  when: cilium_l2_announcements_enabled | bool
+  tags:
+    - cni
+    - cilium
+    - l2-lb
+  block:
+    - name: Wait for CiliumLoadBalancerIPPool CRD to be established
+      ansible.builtin.command: kubectl get crd ciliumloadbalancerippools.cilium.io
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: cilium_lb_crd_check
+      until: cilium_lb_crd_check.rc == 0
+      retries: 12
+      delay: 5
+      changed_when: false
+
+    - name: Validate shared Gateway LB IP does not overlap remaining LB pool CIDRs
+      ansible.builtin.command:
+        cmd: >-
+          python3 -c
+          'import ipaddress, json, sys;
+          ip = ipaddress.ip_address(sys.argv[1]);
+          cidrs = json.loads(sys.argv[2]);
+          overlaps = [c for c in cidrs if c != f"{ip}/32" and ip in ipaddress.ip_network(c, strict=False)];
+          sys.exit(f"Reserved Gateway IP {ip} overlaps pool CIDRs: {overlaps}" if overlaps else 0)'
+          {{ cilium_gateway_shared_lb_ip }}
+          {{ cilium_lb_ip_pool_cidrs | to_json | quote }}
+      when: (cilium_gateway_shared_lb_ip | default('') | length) > 0
+      changed_when: false
+
+    - name: Copy Cilium L2 LoadBalancer configuration
+      ansible.builtin.template:
+        src: cilium-l2-lb.yaml.j2
+        dest: /etc/kubernetes/cilium-l2-lb.yaml
+        mode: '0644'
+
+    - name: Apply Cilium L2 LoadBalancer configuration
+      ansible.builtin.command: kubectl apply -f /etc/kubernetes/cilium-l2-lb.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+    - name: Remove stale homelab-lb-pool when all CIDRs are reserved for shared Gateway
+      ansible.builtin.command: kubectl delete ciliumloadbalancerippool homelab-lb-pool --ignore-not-found
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      when: >-
+        (cilium_lb_ip_pool_cidrs
+         | reject('equalto', (cilium_gateway_shared_lb_ip | default('')) ~ '/32')
+         | list | length) == 0
+      changed_when: true
+
 - name: Deploy shared Cilium Gateway with default TLS certificate
   run_once: true
   when:
@@ -421,7 +552,9 @@
       changed_when: false
 
     - name: Create default self-signed TLS secret for shared Gateway
-      when: cilium_shared_gw_tls_check.rc != 0
+      when:
+        - cilium_shared_gw_tls_check.rc != 0
+        - not (cert_manager_enabled | default(true) | bool)
       block:
         - name: Create temporary directory for shared Gateway TLS certificate
           ansible.builtin.tempfile:

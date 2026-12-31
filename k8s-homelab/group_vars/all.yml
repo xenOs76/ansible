@@ -52,17 +52,32 @@ multus_version: "v4.2.4"
 cilium_kube_proxy_replacement: true
 cilium_ingress_enabled: true
 cilium_ingress_default: true
-cilium_ingress_service_type: "NodePort"
+cilium_ingress_service_type: "LoadBalancer"
 cilium_ingress_http_port: 31080
 cilium_ingress_https_port: 31443
+cilium_l2_announcements_enabled: true
+cilium_l2_external_ips_enabled: true
+cilium_l2_interfaces:
+  - "^eth1$"
+  - "^ens3$"
+cilium_lb_ip_pool_cidrs:
+  - "192.168.56.201/32"
+  - "192.168.56.202/31"
+  - "192.168.56.204/30"
+cilium_k8s_client_rate_limit_qps: 10
+cilium_k8s_client_rate_limit_burst: 20
 cilium_gateway_api_enabled: true
 cilium_gateway_api_host_network: false
 cilium_gateway_shared_enabled: true
 cilium_gateway_shared_name: "shared-gateway"
 cilium_gateway_shared_namespace: "kube-public"
 cilium_gateway_shared_tls_secret: "shared-gateway-tls"
-cilium_gateway_shared_tls_cn: "*.k8s.os76.xyz"
-cilium_gateway_shared_tls_san: "DNS:*.k8s.os76.xyz,DNS:*.k8s-pre.os76.xyz,DNS:*.example.local,DNS:localhost"
+cilium_gateway_shared_tls_cn: "*.{{ cert_manager_domain_suffix }}"
+cilium_gateway_shared_tls_san: >-
+  DNS:*.{{ cert_manager_domain_suffix }},DNS:{{ cert_manager_domain_suffix }},DNS:*.example.local,DNS:localhost
+cilium_gateway_shared_http_port: 80
+cilium_gateway_shared_https_port: 443
+cilium_gateway_shared_lb_ip: ""
 cilium_gateway_http_nodeport: 30080
 cilium_gateway_https_nodeport: 30443
 cilium_gateway_tls_nodeport: 30445
@@ -108,12 +123,29 @@ helm_apt_key_fingerprint: "DDF78C3E6EBB2D2CC223C95C62BA89D07698DBC6"  # gitleaks
 krew_version: "v0.5.0"
 cyclonus_version: "v0.2.1"
 
-# Caddy ingress reverse proxy and DNS-01 ACME
+# cert-manager & Let's Encrypt / Self-Signed TLS
+cert_manager_enabled: true
+cert_manager_chart_version: "v1.22.0"
+cert_manager_namespace: "cert-manager"
+cert_manager_issuer_mode: "selfsigned"
+cert_manager_acme_email: "admin@os76.xyz"
+cert_manager_acme_server: "https://acme-v02.api.letsencrypt.org/directory"
+cert_manager_pdns_webhook_chart_version: "v2.4.0"
+cert_manager_pdns_webhook_group_name: "acme.os76.xyz"
+cert_manager_domain_suffix: >-
+  {{ 'k8s-pre.os76.xyz' if (((environment_name | default('')) is match('^preprod')) or ('preprod' in groups)) else 'k8s.os76.xyz' }}
+cert_manager_gateway_domains:
+  - "*.{{ cert_manager_domain_suffix }}"
+  - "{{ cert_manager_domain_suffix }}"
+
+# Caddy ingress reverse proxy and DNS-01 ACME (disabled by default; kept for rollback)
+caddy_enabled: false
 caddy_version: "v2.11.7"
 caddy_xcaddy_version: "v0.4.4"
 caddy_dns_plugin: "github.com/caddy-dns/powerdns@v1.0.2"
 caddy_check_upstream_release: true
-caddy_domain_suffix: "{{ 'k8s-pre.os76.xyz' if ('preprod' in groups) else 'k8s.os76.xyz' }}"
+caddy_domain_suffix: >-
+  {{ 'k8s-pre.os76.xyz' if (((environment_name | default('')) is match('^preprod')) or ('preprod' in groups)) else 'k8s.os76.xyz' }}
 caddy_domains:
   - "*.{{ caddy_domain_suffix }}"
   - "{{ caddy_domain_suffix }}"

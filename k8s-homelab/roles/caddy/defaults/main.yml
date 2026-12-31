@@ -11,7 +11,8 @@ caddy_check_upstream_release: true
 caddy_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
 
 # Domain settings (preprod defaults to k8s-pre.os76.xyz; prod to k8s.os76.xyz)
-caddy_domain_suffix: "{{ 'k8s-pre.os76.xyz' if ('preprod' in groups) else 'k8s.os76.xyz' }}"
+caddy_domain_suffix: >-
+  {{ 'k8s-pre.os76.xyz' if (((environment_name | default('')) is match('^preprod')) or ('preprod' in groups)) else 'k8s.os76.xyz' }}
 caddy_domains:
   - "*.{{ caddy_domain_suffix }}"
   - "{{ caddy_domain_suffix }}"

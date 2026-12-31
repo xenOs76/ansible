@@ -1,0 +1,10 @@
+---
+- name: Deploy cert-manager and TLS ClusterIssuers
+  hosts: control_plane
+  become: true
+  roles:
+    - role: cert_manager
+      when: cert_manager_enabled | default(true) | bool
+  tags:
+    - cert_manager
+    - tls

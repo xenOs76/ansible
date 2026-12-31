@@ -25,7 +25,7 @@ By default, Kubernetes assigns every pod a single `eth0` interface on the primar
 
 In this topology:
 
-1. **Cilium (`eth0`)** remains the primary CNI, handling cluster pod-to-pod traffic, Services, CoreDNS, Gateway API, and default routing.
+1. **Cilium (`eth0`) & L2 LoadBalancer (`192.168.56.200`)**: Cilium remains the primary CNI, handling cluster pod-to-pod traffic, Services, CoreDNS, Gateway API (`shared-gateway` at `192.168.56.200:80/443` / `lb.k8s-pre.os76.xyz` via `CiliumL2AnnouncementPolicy` on `ens3`), `cert-manager` TLS (`*.k8s-pre.os76.xyz`), and default routing.
 1. **Non-exclusive CNI mode (`cni.exclusive=false`)**: Cilium is configured via `cilium_cni_exclusive: false` in [group_vars/preprod_multus.yml](../../group_vars/preprod_multus.yml) so `cilium-agent` does not delete or overwrite `/etc/cni/net.d/00-multus.conf`.
 1. **Multus Thick Plugin (`roles/multus`)**: Deployed as `daemonset/kube-multus-ds` (`v4.2.4`) in `kube-system` **after** Cilium is Ready. The container runtime (`containerd`) invokes `00-multus.conf` first; Multus delegates `eth0` to Cilium and any requested secondary interfaces (`net1`, `data0`, ...) to reference CNI plugins in `/opt/cni/bin` (`bridge`, `macvlan`, `ipvlan`, `host-local`, `bandwidth`, `tuning`).
 1. **Minimal by design**: `roles/multus` intentionally installs only the Multus meta-CNI and verifies delegate binaries—creating `NetworkAttachmentDefinition` resources is left to you as hands-on exercises.
@@ -46,7 +46,7 @@ Defined in [Errantfile.yaml](../../Errantfile.yaml) (`topologies.multus`) and [i
 
 ### Subnets
 
-- **`main` (`errbr-56`, `192.168.56.0/24`)**: Management SSH, Ansible, Kubernetes API (`192.168.56.10:6443`), and Cilium primary pod overlay (`10.1.0.0/16`).
+- **`main` (`errbr-56`, `192.168.56.0/24`)**: Management SSH, Ansible, Kubernetes API (`192.168.56.10:6443`), Cilium primary pod overlay (`10.1.0.0/16`), and Cilium L2 LoadBalancer VIP (`192.168.56.200` / `lb.k8s-pre.os76.xyz` announced on `kube-worker-1` `ens3`).
 - **`service` (`errbr-58`, `192.168.58.0/24`)**: Dedicated secondary L2 bridge for Multus secondary attachments
   (`macvlan`, `ipvlan`, `bridge`). `service-host` listens on `192.168.58.30:80` (`go-httpbin`, e.g. `/ip` and `/get`)
   and `192.168.58.30:5201` (`iperf3 -s`) so you can prove both routing path and throughput limits over `data0`.
@@ -74,6 +74,11 @@ make preprod-multus-sync-kubeconfig
 # Confirm Cilium is healthy and non-exclusive
 kubectl --context=k8s-homelab-preprod-multus -n kube-system get cm cilium-config -o jsonpath='{.data.cni-exclusive}{"\n"}'
 # Expected: false
+
+# Confirm Cilium L2 LoadBalancer VIP (192.168.56.200) & Gateway TLS (*.k8s-pre.os76.xyz)
+kubectl --context=k8s-homelab-preprod-multus -n kube-public get gateway shared-gateway
+kubectl --context=k8s-homelab-preprod-multus -n kube-system get lease | grep l2announce
+curl -vk https://lb.k8s-pre.os76.xyz
 
 # Confirm Multus Thick DaemonSet is Ready on both cluster nodes
 kubectl --context=k8s-homelab-preprod-multus -n kube-system rollout status ds/kube-multus-ds

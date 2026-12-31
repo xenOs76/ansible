@@ -39,6 +39,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Environment-Scoped Certificate Domains & Preprod LB IP Pinning**:
+  Added `[preprod:children]` to `inventory/preprod-multus/hosts.ini`, updated `cert_manager_domain_suffix` and
+  `caddy_domain_suffix` to match `environment_name` (`^preprod`) as well as `groups` so all preprod topologies issue
+  certificates for `k8s-pre.os76.xyz` while `prod` manages `k8s.os76.xyz`, scoped Cilium bootstrap TLS CN/SANs to
+  `cert_manager_domain_suffix`, and pinned `cilium_gateway_shared_lb_ip: "192.168.56.200"` across preprod topologies.
+- **Cilium L2 Announcements Interface Match & Agent Rollout (`group_vars/all.yml`, `roles/cilium`)**:
+  Added `^ens3$` alongside `^eth1$` in `cilium_l2_interfaces` so `CiliumL2AnnouncementPolicy` answers ARP requests for
+  `192.168.56.200/29` on Errant Ubuntu VMs (`ens3`) as well as Vagrant VMs (`eth1`), and restarted `ds/cilium` after
+  `cilium upgrade` so startup-only flags like `enable-l2-announcements` take effect immediately.
+- **`cert_manager` `recursiveNameservers` Port & Shared Gateway Secret Handoff (`roles/cert_manager`)**:
+  Normalized `cert_manager_pdns_resolvers` to `<ip>:53` (fixing `cert-manager` `CrashLoopBackOff` on bare IPs like
+  `100.94.213.41`), restricted `--dns01-recursive-nameservers` to `letsencrypt` mode with `extraArgs` drift
+  reconciliation, and removed any unmanaged `shared-gateway-tls` bootstrap Secret before `Certificate` issuance.
 - **CoreDNS `nfs-server.local` Regex Backreference Bug (`roles/nfs_server`)**:
   Replaced `\\1` with `\\g<1>` in `roles/nfs_server/templates/coredns-cm.yaml.j2` so re-running the NFS role
   against an existing `nfs-server.local` Corefile entry does not fail with `invalid group reference 11` when
@@ -64,6 +77,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cilium Bare-Metal L2 LoadBalancer & `cert-manager` TLS Automation**:
+  Enabled Cilium LB-IPAM (`CiliumLoadBalancerIPPool`) and L2 Announcements (`CiliumL2AnnouncementPolicy`) on worker
+  nodes (`192.168.1.150/32` on `prod`, `192.168.56.200/29` on `preprod`), switched `shared-gateway` and Cilium Ingress
+  to `LoadBalancer` (`80`/`443`), added `roles/cert_manager` (`selfsigned-issuer` in `preprod`; Let's Encrypt DNS-01
+  via `cert-manager-webhook-pdns` targeting `franti` in `prod`), and gated `roles/caddy` behind `caddy_enabled: false`
+  in `site.yml` while keeping `roles/caddy` and `playbooks/caddy.yml` intact for rollback.
 - **Multus Bandwidth-Limited Storage Network Lab & `go-httpbin` (`roles/service_host`, `docs/topologies/multus.md`)**:
   Replaced the static `nginx` HTTP responder on `service-host` (`192.168.58.30:80`) with a pinned `go-httpbin`
   (`v2.26.0`) systemd unit (`DynamicUser=yes` + `CAP_NET_BIND_SERVICE`), added an `iperf3-server` systemd service
