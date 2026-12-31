@@ -485,6 +485,20 @@
       delay: 5
       changed_when: false
 
+    - name: Validate shared Gateway LB IP does not overlap remaining LB pool CIDRs
+      ansible.builtin.command:
+        cmd: >-
+          python3 -c
+          'import ipaddress, json, sys;
+          ip = ipaddress.ip_address(sys.argv[1]);
+          cidrs = json.loads(sys.argv[2]);
+          overlaps = [c for c in cidrs if c != f"{ip}/32" and ip in ipaddress.ip_network(c, strict=False)];
+          sys.exit(f"Reserved Gateway IP {ip} overlaps pool CIDRs: {overlaps}" if overlaps else 0)'
+          {{ cilium_gateway_shared_lb_ip }}
+          {{ cilium_lb_ip_pool_cidrs | to_json | quote }}
+      when: (cilium_gateway_shared_lb_ip | default('') | length) > 0
+      changed_when: false
+
     - name: Copy Cilium L2 LoadBalancer configuration
       ansible.builtin.template:
         src: cilium-l2-lb.yaml.j2
@@ -496,6 +510,16 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       changed_when: false
+
+    - name: Remove stale homelab-lb-pool when all CIDRs are reserved for shared Gateway
+      ansible.builtin.command: kubectl delete ciliumloadbalancerippool homelab-lb-pool --ignore-not-found
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      when: >-
+        (cilium_lb_ip_pool_cidrs
+         | reject('equalto', (cilium_gateway_shared_lb_ip | default('')) ~ '/32')
+         | list | length) == 0
+      changed_when: true
 
 - name: Deploy shared Cilium Gateway with default TLS certificate
   run_once: true

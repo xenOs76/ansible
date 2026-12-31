@@ -14,7 +14,12 @@
   ansible.builtin.set_fact:
     cert_manager_normalized_resolvers: >-
       {{
-        (cert_manager_pdns_resolvers | default('') | string).split(',')
+        (
+          cert_manager_pdns_resolvers
+          if (cert_manager_pdns_resolvers is sequence and cert_manager_pdns_resolvers is not string)
+          else (cert_manager_pdns_resolvers | default('') | string).split(',')
+        )
+        | map('string')
         | map('trim')
         | reject('equalto', '')
         | map('regex_replace', '^([^:]+)$', '\1:53')
