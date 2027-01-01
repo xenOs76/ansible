@@ -8,12 +8,12 @@
 #
 # Context:
 #   Executed on the 'kube-control-plane' node after 'control-plane.sh' (kubeadm init)
-#   has completed. Typically run as 'vagrant' user with sudo permissions.
+#   has completed. Typically run as 'errant' user with sudo permissions.
 #
 # Usage:
-#   /home/vagrant/cni-install-cilium.sh
+#   /home/errant/cni-install-cilium.sh
 #   # Or directly from the shared mount:
-#   /vagrant/scripts/cni-install-cilium.sh
+#   /errant/scripts/cni-install-cilium.sh
 #
 # Key Operations:
 #   1. Queries upstream GitHub for latest stable Cilium CLI version tag.

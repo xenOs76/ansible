@@ -15,26 +15,13 @@ cks_lab_scenario_falco_enabled: true
 cks_lab_scenario_netpol_enabled: true
 
 # Optional on-demand cluster addons (disabled by default to keep lab footprint minimal)
-cks_lab_trivy_operator_enabled: false
 cks_lab_hubble_ui_enabled: false
-
-# Trivy Operator Helm configuration
-cks_lab_trivy_operator_namespace: "trivy-system"
-cks_lab_trivy_operator_release_name: "trivy-operator"
-cks_lab_trivy_operator_helm_repo: "https://aquasecurity.github.io/helm-charts/"
-cks_lab_trivy_operator_chart_version: "0.39.0"
-cks_lab_trivy_operator_scan_concurrent_limit: 2
-cks_lab_trivy_operator_client_server_enabled: true
-cks_lab_trivy_operator_db_storage_size: "5Gi"
-cks_lab_trivy_operator_alternate_report_storage_enabled: true
-cks_lab_trivy_operator_storage_class: "{{ nfs_csi_storage_class_name | default('nfs-csi') }}"
-cks_lab_trivy_operator_storage_size: "5Gi"
 
 # Cilium Hubble UI configuration
 cks_lab_hubble_ui_port_forward_port: 12000
 
 # User and workspace settings
-cks_lab_user: "{{ ansible_user | default('vagrant') }}"
+cks_lab_user: "{{ ansible_user | default('errant') }}"
 cks_lab_workspace_dir: "/home/{{ cks_lab_user }}/cks"
 cks_lab_apparmor_workspace: "{{ cks_lab_workspace_dir }}/apparmor"
 cks_lab_seccomp_workspace: "{{ cks_lab_workspace_dir }}/seccomp"

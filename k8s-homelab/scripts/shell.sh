@@ -6,7 +6,7 @@
 #
 # Context:
 #   Executed on the HOST machine. Encapsulates all external tool dependencies:
-#   Vagrant (with libvirt provider), Ansible, ansible-lint, yamllint, and jq.
+#   Errant (with libvirt provider), Ansible, ansible-lint, yamllint, and jq.
 #   Ensures identical toolchain versions across all developer workstations and CI.
 #
 # Usage:
@@ -14,15 +14,15 @@
 #   ./scripts/shell.sh
 #
 #   # 2. Run a specific command and exit:
-#   ./scripts/shell.sh --run "vagrant status"
-#   ./scripts/shell.sh --run "vagrant ssh kube-control-plane"
+#   ./scripts/shell.sh --run "errant status"
+#   ./scripts/shell.sh --run "errant ssh kube-control-plane"
 #
 #   # 3. Compatibility mode for -c flags (e.g. from editor integrations or subshells):
-#   ./scripts/shell.sh -c "vagrant provision"
+#   ./scripts/shell.sh -c "errant provision"
 #
 # Key Features:
 #   - Translates traditional '-c "<command>"' flags into 'nix-shell --run'.
-#   - Automatically sets VAGRANT_DEFAULT_PROVIDER=libvirt and VAGRANT_HOME.
+#   - Automatically sets ERRANT_CACHE_DIR and LIBVIRT_DEFAULT_URI.
 #   - Forwards all additional arguments directly to nix-shell.
 # ==============================================================================
 set -euo pipefail

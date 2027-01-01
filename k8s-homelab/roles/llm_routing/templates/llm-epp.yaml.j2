@@ -1,0 +1,173 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: llm-epp
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app.kubernetes.io/part-of: ckne-llm-routing
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: llm-epp
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app.kubernetes.io/part-of: ckne-llm-routing
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "watch", "list"]
+  - apiGroups: ["inference.networking.k8s.io"]
+    resources: ["inferencepools"]
+    verbs: ["get", "watch", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: llm-epp
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app.kubernetes.io/part-of: ckne-llm-routing
+subjects:
+  - kind: ServiceAccount
+    name: llm-epp
+    namespace: {{ llm_routing_namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: llm-epp
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-epp-config
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app.kubernetes.io/part-of: ckne-llm-routing
+data:
+  default-plugins.yaml: |
+    apiVersion: llm-d.ai/v1
+    kind: EndpointPickerConfig
+    plugins:
+      - type: queue-scorer
+      - type: kv-cache-utilization-scorer
+      - type: prefix-cache-scorer
+      - type: metrics-data-source
+        parameters:
+          scheme: "http"
+          path: "/metrics"
+          port: {{ llm_routing_sim_port }}
+          insecureSkipVerify: true
+      - type: core-metrics-extractor
+    schedulingProfiles:
+      - name: default
+        plugins:
+          - pluginRef: queue-scorer
+            weight: 2
+          - pluginRef: kv-cache-utilization-scorer
+            weight: 2
+          - pluginRef: prefix-cache-scorer
+            weight: 3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-epp
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app: llm-epp
+    app.kubernetes.io/part-of: ckne-llm-routing
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llm-epp
+  template:
+    metadata:
+      labels:
+        app: llm-epp
+        app.kubernetes.io/part-of: ckne-llm-routing
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: llm-epp
+      containers:
+        - name: epp
+          image: {{ llm_routing_epp_image }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--pool-name"
+            - "llm-sim-pool"
+            - "--pool-namespace"
+            - "{{ llm_routing_namespace }}"
+            - "--pool-group"
+            - "inference.networking.k8s.io"
+            - "--zap-encoder"
+            - "json"
+            - "--config-file"
+            - "/config/default-plugins.yaml"
+            - "--grpc-port"
+            - "9002"
+            - "--grpc-health-port"
+            - "9003"
+          ports:
+            - name: grpc
+              containerPort: 9002
+              protocol: TCP
+            - name: grpc-health
+              containerPort: 9003
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          volumeMounts:
+            - name: epp-config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            grpc:
+              port: 9003
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            grpc:
+              port: 9003
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: epp-config
+          configMap:
+            name: llm-epp-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-epp
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app: llm-epp
+    app.kubernetes.io/part-of: ckne-llm-routing
+spec:
+  selector:
+    app: llm-epp
+  ports:
+    - name: grpc
+      port: 9002
+      targetPort: grpc
+      protocol: TCP
+      appProtocol: grpc
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

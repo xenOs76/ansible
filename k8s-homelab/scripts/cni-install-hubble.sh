@@ -6,12 +6,12 @@
 # Context:
 #   Executed on the 'kube-control-plane' node after 'cni-install-cilium.sh'
 #   (or Ansible role 'cilium') has rolled out the Cilium CNI.
-#   Typically run as 'vagrant' user with sudo permissions.
+#   Typically run as 'errant' user with sudo permissions.
 #
 # Usage:
-#   /home/vagrant/cni-install-hubble.sh
+#   /home/errant/cni-install-hubble.sh
 #   # Or directly from the shared mount:
-#   /vagrant/scripts/cni-install-hubble.sh
+#   /errant/scripts/cni-install-hubble.sh
 #
 # Key Operations:
 #   1. Queries upstream GitHub for latest stable Hubble CLI version tag.

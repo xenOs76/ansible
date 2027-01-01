@@ -9,9 +9,9 @@
 #   Used as an alternative CNI option to Cilium for CKA training drills.
 #
 # Usage:
-#   /home/vagrant/cni-install-calico.sh [POD_CIDR]
+#   /home/errant/cni-install-calico.sh [POD_CIDR]
 #   # Or directly from the shared mount:
-#   /vagrant/scripts/cni-install-calico.sh [POD_CIDR]
+#   /errant/scripts/cni-install-calico.sh [POD_CIDR]
 #
 # Arguments:
 #   $1 - POD_CIDR  (Optional) Pod network CIDR block. Must match the

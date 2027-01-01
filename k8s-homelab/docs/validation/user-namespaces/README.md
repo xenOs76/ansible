@@ -2,7 +2,7 @@
 
 Validation manifests and runner script for verifying Kubernetes User Namespaces (`spec.hostUsers: false`) and strict supplemental group isolation (`supplementalGroupsPolicy: Strict`) on both **preprod** (CKS lab) and **production** clusters.
 
-See the implementation plan in [`docs/plan_user_namespaces.md`](../../plan_user_namespaces.md).
+See the implementation plan in [`docs/plans/plan_user_namespaces.md`](../../plans/plan_user_namespaces.md).
 
 ## Included Files
 

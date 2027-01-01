@@ -6,13 +6,13 @@
 #
 # Context:
 #   Executed inside the 'kube-control-plane' VM with superuser privileges
-#   (root / sudo). Run during Vagrant initial provisioning or manually on any
+#   (root / sudo). Run during Errant initial provisioning or manually on any
 #   control plane node requiring administration utilities.
 #
 # Usage:
-#   sudo /vagrant/scripts/control-plane-tools.sh
+#   sudo /errant/scripts/control-plane-tools.sh
 #   # Or with custom versions:
-#   sudo K9S_VERSION="v0.60.0" ETCD_VERSION="v3.6.8" KREW_VERSION="v0.5.0" /vagrant/scripts/control-plane-tools.sh
+#   sudo K9S_VERSION="v0.60.0" ETCD_VERSION="v3.6.8" KREW_VERSION="v0.5.0" /errant/scripts/control-plane-tools.sh
 #
 # Environment Variables:
 #   K9S_VERSION      - Target release tag of k9s to install from GitHub releases.
@@ -165,7 +165,7 @@ else
 fi
 
 # Configure transparent Nord theme for SSH readability
-K9S_CONFIG_DIR="/home/vagrant/.config/k9s"
+K9S_CONFIG_DIR="/home/errant/.config/k9s"
 mkdir -p "${K9S_CONFIG_DIR}/skins"
 
 cat <<'EOF' > "${K9S_CONFIG_DIR}/skins/nord.yaml"
@@ -277,7 +277,7 @@ k9s:
   ui:
     skin: nord
 EOF
-chown -R vagrant:vagrant "/home/vagrant/.config"
+chown -R errant:errant "/home/errant/.config"
 
 # ------------------------------------------------------------------------------
 # 3. Install etcdctl and etcdutl via official release archive
@@ -346,11 +346,11 @@ alias glow="glow -s tokyo-night -w 150"
 EOF
 chmod 0644 /etc/profile.d/glow.sh
 
-if [ -f /home/vagrant/.bashrc ]; then
-  if grep -q '^alias glow=' /home/vagrant/.bashrc; then
-    sed -i 's|^alias glow=.*|alias glow="glow -s tokyo-night -w 150"|' /home/vagrant/.bashrc
+if [ -f /home/errant/.bashrc ]; then
+  if grep -q '^alias glow=' /home/errant/.bashrc; then
+    sed -i 's|^alias glow=.*|alias glow="glow -s tokyo-night -w 150"|' /home/errant/.bashrc
   else
-    echo 'alias glow="glow -s tokyo-night -w 150"' >> /home/vagrant/.bashrc
+    echo 'alias glow="glow -s tokyo-night -w 150"' >> /home/errant/.bashrc
   fi
 fi
 
@@ -391,10 +391,10 @@ export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
 EOF
 chmod 0644 /etc/profile.d/krew.sh
 
-if [ -f /home/vagrant/.bashrc ]; then
-  if ! grep -q '\.krew/bin' /home/vagrant/.bashrc; then
+if [ -f /home/errant/.bashrc ]; then
+  if ! grep -q '\.krew/bin' /home/errant/.bashrc; then
     # shellcheck disable=SC2016
-    echo 'export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"' >> /home/vagrant/.bashrc
+    echo 'export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"' >> /home/errant/.bashrc
   fi
 fi
 

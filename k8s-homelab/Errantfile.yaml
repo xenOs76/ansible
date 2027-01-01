@@ -13,7 +13,7 @@ defaults:
   cpus: 2
   root_disk_size: "25G"
   ssh:
-    user: vagrant
+    user: errant
 
 images:
   ubuntu-26.04-golden:
@@ -52,22 +52,22 @@ profiles:
     provision:
       - type: file
         source: scripts/cni-install-cilium.sh
-        target: /home/vagrant/cni-install-cilium.sh
+        target: /home/errant/cni-install-cilium.sh
         mode: "0755"
       - type: file
         source: scripts/cni-enable-ingress-gateway.sh
-        target: /home/vagrant/cni-enable-ingress-gateway.sh
+        target: /home/errant/cni-enable-ingress-gateway.sh
         mode: "0755"
       - type: file
         source: scripts/cni-install-hubble.sh
-        target: /home/vagrant/cni-install-hubble.sh
+        target: /home/errant/cni-install-hubble.sh
         mode: "0755"
       - type: file
         source: scripts/cni-install-calico.sh
-        target: /home/vagrant/cni-install-calico.sh
+        target: /home/errant/cni-install-calico.sh
         mode: "0755"
       - type: shell
-        inline: chmod +x /home/vagrant/*.sh && chown vagrant:vagrant /home/vagrant/*.sh
+        inline: chmod +x /home/errant/*.sh && chown errant:errant /home/errant/*.sh
       - type: shell
         script: scripts/control-plane-tools.sh
         env:
@@ -127,15 +127,15 @@ topologies:
             dir: .
             inline: |
               set -e
-              VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p inter_node_ssh.yml
-              VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p ha_control_plane.yml
-              VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-ha --best-effort || true
+              ./scripts/run-playbook.sh -e preprod-ha -p inter_node_ssh.yml
+              ./scripts/run-playbook.sh -e preprod-ha -p ha_control_plane.yml
+              ./scripts/sync-kubeconfig.sh -e preprod-ha --best-effort || true
       - name: preprod-ha-deploy
         description: Deploy full HA Kubernetes cluster (make preprod-ha-deploy)
         provision:
           - type: local
             dir: .
-            inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-ha -p site.yml
+            inline: ./scripts/run-playbook.sh -e preprod-ha -p site.yml
 
   multus:
     description: "Multus multi-network cluster: 1 Control Plane + 1 Worker + 1 Service Host on main and service subnets"
@@ -183,20 +183,20 @@ topologies:
             dir: .
             inline: |
               set -e
-              VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p inter_node_ssh.yml
-              VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod-multus --best-effort || true
+              ./scripts/run-playbook.sh -e preprod-multus -p inter_node_ssh.yml
+              ./scripts/sync-kubeconfig.sh -e preprod-multus --best-effort || true
       - name: preprod-multus-deploy
         description: Deploy Kubernetes cluster on Multus topology
         provision:
           - type: local
             dir: .
-            inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod-multus -p site.yml
+            inline: ./scripts/run-playbook.sh -e preprod-multus -p site.yml
 
 global_provision:
   - type: shell
     when: always
     inline: |
-      chsh -s /bin/bash vagrant || usermod -s /bin/bash vagrant
+      chsh -s /bin/bash errant || usermod -s /bin/bash errant
       swapoff -a
 
 steps:
@@ -207,12 +207,12 @@ steps:
         dir: .
         inline: |
           set -e
-          VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p inter_node_ssh.yml
-          VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p nfs.yml
-          VM_PROVIDER=errant ./scripts/sync-kubeconfig.sh -e preprod --best-effort || true
+          ./scripts/run-playbook.sh -e preprod -p inter_node_ssh.yml
+          ./scripts/run-playbook.sh -e preprod -p nfs.yml
+          ./scripts/sync-kubeconfig.sh -e preprod --best-effort || true
   - name: preprod-deploy
     description: Deploy full Kubernetes cluster (make preprod-deploy)
     provision:
       - type: local
         dir: .
-        inline: VM_PROVIDER=errant ./scripts/run-playbook.sh -e preprod -p site.yml
+        inline: ./scripts/run-playbook.sh -e preprod -p site.yml

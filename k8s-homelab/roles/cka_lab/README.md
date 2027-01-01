@@ -32,13 +32,13 @@ the exam environment browser:
    - CLI help: `kubectl --help`, `kubeadm --help`, `crictl --help`, `etcdctl --help`.
    - Local documentation: `/usr/share/doc/` and system `man` pages.
 4. **Homelab Auxiliary vs. Exam Primitives**:
-   - The lab incorporates supplementary homelab tools (LitmusChaos, Caddy edge router, Ceph RBD, iSCSI). While valuable
+   - The lab incorporates supplementary homelab tools (Caddy edge router, Ceph RBD, iSCSI). While valuable
      for practical learning, their documentation is **not** accessible during the actual exam. Scenarios note `[EXAM
      ALLOWED]` vs `[HOMELAB AUXILIARY]` so trainees cultivate exam-compliant reflexes.
 
 ## CKA Lab Curriculum Architecture & Directory Hierarchy
 
-The hands-on training modules under `/home/vagrant/cka/` are organized into a 17-part linear sequence (`01-` to `17-`),
+The hands-on training modules under `/home/errant/cka/` are organized into a 17-part linear sequence (`01-` to `17-`),
 ordered by strictly increasing architectural complexity and concept dependencies.
 
 All legacy unnumbered directory names are preserved as automatic symlinks at the root (`~/cka/`) for full backward
@@ -64,7 +64,7 @@ compatibility with existing scripts and user habits.
 | **16** | `16-upgrade/` | Architecture (25%) | `kubeadm` control plane/worker upgrades, version skew, and node drain |
 | **17** | `17-cluster-troubleshooting/` | Troubleshooting (30%) | Control plane autopsy, static pod crash, dead kubelet, and CNI/DNS triage |
 
-A master navigation guide is generated at `/home/vagrant/cka/README.md` and styled for terminal viewing via `glow
+A master navigation guide is generated at `/home/errant/cka/README.md` and styled for terminal viewing via `glow
 ~/cka/README.md`.
 
 ## Scenarios
@@ -91,7 +91,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
 
 - **Objective**: Activate dynamic system MOTD reminder on `kube-control-plane` guiding trainees through manual
   preliminary setup steps:
-  - Provisions `/home/vagrant/.motd` and registers system hook `/etc/update-motd.d/99-cka-training` (`0755`) for PAM SSH
+  - Provisions `/home/errant/.motd` and registers system hook `/etc/update-motd.d/99-cka-training` (`0755`) for PAM SSH
     login display.
   - Reminds trainees to manually practice:
     1. Backup `~/.kube` directory.
@@ -130,17 +130,17 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
        approve`, and extracts the issued client certificate (`anna.crt`).
      - Assembles `/home/anna/.kube/config` with embedded client certificates and sets active context to
        `anna@kubernetes`.
-  1. **Vagrant User Context Script (`create-user-context.sh`)**:
+  1. **Errant User Context Script (`create-user-context.sh`)**:
      - Based on the [bmuschko/cka-crash-course Exercise
        04](https://github.com/bmuschko/cka-crash-course/blob/master/exercises/04-rbac/create-user-context.sh) pattern.
-     - Provisions `/home/vagrant/cka/rbac/create-user-context.sh` (with convenience symlink at
-       `/home/vagrant/cka/create-user-context.sh`).
-     - Dynamically generates private key, submits and approves CSR, and registers credentials and context `vagrant` in
-       the vagrant user's `~/.kube/config` with minimal permissions (zero initial RBAC roles bound).
-     - Includes a step-by-step drill guide at `/home/vagrant/cka/rbac/README.md`.
+     - Provisions `/home/errant/cka/rbac/create-user-context.sh` (with convenience symlink at
+       `/home/errant/cka/create-user-context.sh`).
+     - Dynamically generates private key, submits and approves CSR, and registers credentials and context `errant` in
+       the errant user's `~/.kube/config` with minimal permissions (zero initial RBAC roles bound).
+     - Includes a step-by-step drill guide at `/home/errant/cka/rbac/README.md`.
   1. **Manual User Context Creation Drills (`manual-user/`)**:
      - Hands-on manual execution of all operations automated by `create-user-context.sh` for CKA exam preparedness.
-     - Located at `/home/vagrant/cka/rbac/manual-user/` with master walkthrough `README.md` and reference manifest
+     - Located at `/home/errant/cka/rbac/manual-user/` with master walkthrough `README.md` and reference manifest
        `csr-template.yaml`.
      - Covers manual OpenSSL 2048-bit RSA private key and CSR creation (`/CN=developer/O=developers`).
      - Covers manual single-line base64 encoding and submission of Kubernetes `CertificateSigningRequest`
@@ -154,7 +154,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
      - Includes end-to-end automated test validation script (`verify-manual-user.sh`) and reset/teardown tooling
        (`cleanup-manual-user.sh`).
   1. **ServiceAccount Token & RBAC Scenarios**:
-     - Dedicated ServiceAccount RBAC guide at `/home/vagrant/cka/rbac/serviceaccounts/README.md`.
+     - Dedicated ServiceAccount RBAC guide at `/home/errant/cka/rbac/serviceaccounts/README.md`.
   1. **In-Pod API Server Interrogation (`03-api-access/`)**:
      - Hands-on querying of kube-apiserver from within a pod using projected ServiceAccount credentials
        (`/var/run/secrets/kubernetes.io/serviceaccount/`).
@@ -196,7 +196,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
     3. `dev-tls-secret` (`type: kubernetes.io/tls`): Dedicated development TLS certificate and private key (`tls.crt`,
        `tls.key`).
     4. `dev-ssh-auth` (`type: kubernetes.io/ssh-auth`): Dedicated development deployment SSH key (`ssh-privatekey`).
-- **Artifacts**: Rendered YAML manifest is persisted at `/home/vagrant/cka/secrets/sample-secrets.yaml`.
+- **Artifacts**: Rendered YAML manifest is persisted at `/home/errant/cka/secrets/sample-secrets.yaml`.
 
 ### Scenario 3: Sample ConfigMaps & Kustomize Practice (`configmaps`)
 
@@ -237,9 +237,9 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
       `secretGenerator`, strategic merge patching for replicas, JSON 6902 `add` for sidecar containers and env
       variables, and label-targeted patches.
 - **Artifacts**:
-  - Combined manifest: `/home/vagrant/cka/configmaps/sample-configmaps.yaml`
-  - Individual ConfigMap files: `/home/vagrant/cka/configmaps/default/` and `/home/vagrant/cka/configmaps/development/`
-  - Kustomize directory: `/home/vagrant/cka/kustomize/`
+  - Combined manifest: `/home/errant/cka/configmaps/sample-configmaps.yaml`
+  - Individual ConfigMap files: `/home/errant/cka/configmaps/default/` and `/home/errant/cka/configmaps/development/`
+  - Kustomize directory: `/home/errant/cka/kustomize/`
 
 ### Scenario 4: Helm Tools, Monitoring & Gateway API (`helm`)
 
@@ -274,10 +274,10 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. `install-httpbin-go.sh`: Deploys `go-httpbin` (`mccutchen/go-httpbin`) via `estahn/httpbingo` with minimal resource
      footprint (10m CPU / 16Mi RAM) as a lightweight HTTP echo target for Gateway API and Ingress routing drills.
 - **Artifacts**:
-  - Helm scripts and guide directory: `/home/vagrant/cka/helm/`
+  - Helm scripts and guide directory: `/home/errant/cka/helm/`
   - Installer scripts: `install-kube-metrics.sh`, `install-kube-prometheus.sh`, `install-nginx-gateway-fabric.sh`, and
     `install-httpbin-go.sh`
-  - Practice guide: `/home/vagrant/cka/helm/README.md`
+  - Practice guide: `/home/errant/cka/helm/README.md`
 
 ### Scenario 5: NFS Server & Storage Volumes Practice (`volumes`)
 
@@ -306,7 +306,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   - In production and CKA exam tasks, network storage (NFS) is decoupled via PersistentVolumes (`spec.nfs`) and
     PersistentVolumeClaims, whereas inline NFS mounts serve as diagnostic volume syntax practice.
 - **Objective**: Leverage cluster NFS server (exporting `/exports` with `nfs-server.local` mapped across nodes) to
-  scaffold comprehensive CKA volume drills under `/home/vagrant/cka/volumes/`:
+  scaffold comprehensive CKA volume drills under `/home/errant/cka/volumes/`:
   1. **NFS Shared Storage (`01-nfs/`)**: Direct inline NFS Pod mount (`01-nfs-direct-pod.yaml`), multi-replica shared
      read/write (`ReadWriteMany`) Deployment (`02-nfs-deployment-shared.yaml`), and
      PersistentVolume/PersistentVolumeClaim binding (`03-nfs-pv.yaml`, `04-nfs-pvc.yaml`, `05-nfs-pvc-pod.yaml`, and
@@ -326,7 +326,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. **iSCSI Block Storage (`07-iscsi/`)**: Direct inline iSCSI mount, static PV/PVC binding, raw block devices, and
      CHAP credentials.
 - **Artifacts**:
-  - Volume practice directory: `/home/vagrant/cka/volumes/`
+  - Volume practice directory: `/home/errant/cka/volumes/`
   - Automated verification scripts: `test-nfs-mounts.sh`, `06-ceph/test-ceph-storage.sh`, and
     `07-iscsi/test-iscsi-volumes.sh`
   - Practice guides: `README.md`, `06-ceph/README.md`, and `07-iscsi/README.md`
@@ -362,7 +362,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. **Pausing and Resuming Rollouts (`05-pause-resume/`)**: Batch changes while paused and resuming single-revision
      deployment.
 - **Artifacts**:
-  - Deployments drill directory: `/home/vagrant/cka/deployments/`
+  - Deployments drill directory: `/home/errant/cka/deployments/`
   - Automated test suite: `test-deployments-drills.sh`
   - Master practice guide: `README.md`
 
@@ -407,7 +407,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
      checking an upstream ClusterIP Service (`wget -T2 -q -O- http://order-service:80/`) ensuring pods only receive
      traffic when dependencies are available.
 - **Artifacts**:
-  - Pods drill directory: `/home/vagrant/cka/pods/`
+  - Pods drill directory: `/home/errant/cka/pods/`
   - Automated test suite: `test-pods-drills.sh`
   - Master practice guide: `README.md`
 
@@ -446,7 +446,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   > isolation (`169.254.169.254/32`) and automated Cyclonus policy auditing are featured in the dedicated CKS training
   > lab (`~/cks/network-policies/`).
 - **Artifacts**:
-  - Networking drill directory: `/home/vagrant/cka/networking/`
+  - Networking drill directory: `/home/errant/cka/networking/`
   - Automated test suite: `test-networking-drills.sh`
   - Master practice guide: `README.md`
 
@@ -493,7 +493,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
      (`topologyKey: kubernetes.io/hostname`), strict `maxSkew` enforcement, `DoNotSchedule` vs `ScheduleAnyway`, and
      `matchLabelKeys` for rolling updates.
 - **Artifacts**:
-  - Scheduling drill directory: `/home/vagrant/cka/scheduling/`
+  - Scheduling drill directory: `/home/errant/cka/scheduling/`
   - Automated test suite: `test-scheduling-drills.sh`
   - Master practice guide: `README.md`
 
@@ -526,7 +526,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. **Multi-Container Pods (`03-multi-container/`)**: Gated sequential initialization via `initContainers`, and native
      persistent helper execution via Kubernetes 1.28+ native sidecar containers (`restartPolicy: Always`).
 - **Artifacts**:
-  - Workloads drill directory: `/home/vagrant/cka/workloads-advanced/`
+  - Workloads drill directory: `/home/errant/cka/workloads-advanced/`
   - Automated test suite: `test-workloads-advanced-drills.sh`
   - Master practice guide: `README.md`
 
@@ -557,7 +557,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. **Dynamic NFS CSI Provisioning (`04-nfs-csi/`)**: Dynamic NFS volume provisioning using the official Kubernetes SIG
      Storage NFS CSI Driver.
 - **Artifacts**:
-  - StorageClasses drill directory: `/home/vagrant/cka/storage-classes/`
+  - StorageClasses drill directory: `/home/errant/cka/storage-classes/`
   - Automated test suite: `test-storage-classes-drills.sh`
   - Master practice guide: `README.md`
 
@@ -613,7 +613,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. **PKI Certificate Lifecycle & Renewal (`14-pki-certs/`)**: Inspecting certificate expiration using `kubeadm certs
      check-expiration` and `openssl x509`, and renewing control plane certificates without cluster disruption.
 - **Artifacts**:
-  - Troubleshooting drill directory: `/home/vagrant/cka/cluster-troubleshooting/`
+  - Troubleshooting drill directory: `/home/errant/cka/cluster-troubleshooting/`
   - Automated test suite: `test-cluster-troubleshooting.sh`
   - Master practice guide: `README.md`
 
@@ -638,43 +638,8 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. **Custom Resource Lifecycle**: Creating declarative instances and testing admission webhook rejection on malformed
      specifications.
 - **Artifacts**:
-  - CRD drill directory: `/home/vagrant/cka/crds-operators/`
+  - CRD drill directory: `/home/errant/cka/crds-operators/`
   - Automated test suite: `test-crds-drills.sh`
-  - Master practice guide: `README.md`
-
-### Scenario 14: Chaos Engineering & Dynamic Troubleshooting (`chaos_troubleshooting`)
-
-- **Domain**: Troubleshooting & Resilience (30%).
-- **Exam References & Permitted Documentation**:
-  - [Debugging Pods (OOM / CrashLoopBackOff)](https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/) `[EXAM ALLOWED]`
-  - [Troubleshooting Cluster Networking](https://kubernetes.io/docs/tasks/debug/debug-cluster/debug-network/) `[EXAM ALLOWED]`
-  - [Pod Quality of Service (QoS) Classes](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos-class/) `[EXAM ALLOWED]`
-  - [Node-pressure Eviction](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/) `[EXAM ALLOWED]`
-- **In-Exam Search Keywords**: `"debug pods"`, `"oomkilled"`, `"pod qos class"`, `"node pressure eviction"`
-- **Fast Terminal Lookups**:
-
-  ```bash
-  kubectl describe pod <pod-name> | grep -E "Exit Code|Reason|Last State"
-  kubectl debug pod/<pod-name> -it --image=busybox --target=<container-name>
-  kubectl describe node <node-name> | grep -A 5 Conditions
-  ```
-
-- **Exam Context & Permissibility Notes**:
-  - Headless LitmusChaos is an automated homelab fault injection engine `[HOMELAB AUXILIARY]`. Candidates in the actual
-    CKA exam will not see Litmus; they must diagnose injected system failures (OOM Exit Code 137, Network Drops, Node
-    MemoryPressure) using standard `kubectl describe`, logs, and node conditions.
-- **Objective**: On-demand runtime fault injection using Headless LitmusChaos to simulate live service failures:
-  1. **Memory OOM Drill (`01-memory-oom`)**: Simulates container memory exhaustion (`pod-memory-hog`), inspecting
-     `OOMKilled` (ExitCode 137), and adjusting resource limits.
-  1. **Network Degradation Drill (`02-network-latency`)**: Injects 70% packet loss (`pod-network-loss`) to troubleshoot
-     timeouts using ephemeral debug containers (`kubectl debug`).
-  1. **CoreDNS Blackhole Drill (`03-dns-chaos`)**: Disrupts inter-service DNS lookups (`pod-dns-error`) to diagnose
-     resolution paths.
-  1. **Node MemoryPressure Drill (`04-node-pressure`)**: Induces node memory saturation (`node-memory-hog`) to examine
-     node conditions and QoS pod eviction priorities.
-- **Artifacts**:
-  - Chaos drill directory: `/home/vagrant/cka/chaos-troubleshooting/`
-  - Automated verification test suite: `test-chaos-drills.sh`
   - Master practice guide: `README.md`
 
 ### Scenario 15: etcd Snapshot Backup & Restore (`etcd`)
@@ -709,8 +674,8 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. `etcd-backup.timer` & `etcd-backup.service`: Systemd daily timer automation (`OnCalendar=daily`, `Persistent=true`)
      and management tooling.
 - **Artifacts**:
-  - etcd drill directory: `/home/vagrant/cka/etcd/`
-  - Automated daily backup directory: `/home/vagrant/cka/etcd/02-automated-backup/`
+  - etcd drill directory: `/home/errant/cka/etcd/`
+  - Automated daily backup directory: `/home/errant/cka/etcd/02-automated-backup/`
   - Automated test suite: `test-etcd-drills.sh`
   - Master practice guide: `README.md`
 
@@ -739,7 +704,7 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
   1. `02-secondary-control-plane/`: Phase 2 HA secondary control plane upgrade (`kubeadm upgrade node`).
   1. `03-worker-node/`: Phase 3 worker node upgrade sequence.
 - **Artifacts**:
-  - Upgrade drill directory: `/home/vagrant/cka/16-upgrade/` (symlinked at `/home/vagrant/cka/upgrade/`)
+  - Upgrade drill directory: `/home/errant/cka/16-upgrade/` (symlinked at `/home/errant/cka/upgrade/`)
   - Automated test suite: `test-upgrade-drills.sh`
   - Master practice guide: `README.md`
 
@@ -762,10 +727,10 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
 - **Objective**: 10 rapid exam challenges practicing `-o jsonpath`, filter queries `[?(@...)]`, range loops,
   `--sort-by`, and custom columns.
 - **Artifacts**:
-  - JSONPath directory: `/home/vagrant/cka/jsonpath/`
+  - JSONPath directory: `/home/errant/cka/jsonpath/`
   - Challenges and solutions: `challenges.md` and `solutions.md`
-  - Automated evaluation harness: `/home/vagrant/cka/jsonpath/eval-jsonpath.sh`
-  - Master practice guide: `/home/vagrant/cka/jsonpath/README.md`
+  - Automated evaluation harness: `/home/errant/cka/jsonpath/eval-jsonpath.sh`
+  - Master practice guide: `/home/errant/cka/jsonpath/README.md`
 
 ### Scenario 19: High-Availability Control Plane & Upgrades (`ha_cluster`)
 
@@ -777,11 +742,11 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
 - **Objective**: Deploy, maintain, and upgrade a stacked multi-master control plane with Keepalived VRRP floating VIP,
   HAProxy load balancing, etcd quorum health monitoring, and sequential zero-downtime rolling upgrades.
 - **Artifacts**:
-  - HA cluster directory: `/home/vagrant/cka/19-ha-cluster/` (symlinked at `/home/vagrant/cka/ha-cluster/`)
+  - HA cluster directory: `/home/errant/cka/19-ha-cluster/` (symlinked at `/home/errant/cka/ha-cluster/`)
   - Verification drills: `01-verify-vip.sh`, `02-etcd-quorum.sh`, `03-simulate-failover.sh`
   - HA rolling upgrade rehearsal: `04-ha-upgrade-sequence.sh`
   - Automated test harness: `test-ha-drills.sh`
-  - Master guide: `/home/vagrant/cka/19-ha-cluster/README.md`
+  - Master guide: `/home/errant/cka/19-ha-cluster/README.md`
 
 ## Verification inside Control Plane
 
@@ -789,14 +754,14 @@ A master navigation guide is generated at `/home/vagrant/cka/README.md` and styl
 
 ```bash
 # SSH into control plane VM
-./scripts/shell.sh --run "vagrant ssh kube-control-plane"
+./scripts/shell.sh --run "errant ssh kube-control-plane"
 
-# Option A: Run Vagrant User Minimal Context Drill (Exercise 04)
+# Option A: Run Errant User Minimal Context Drill (Exercise 04)
 cd ~/cka/rbac
 ./create-user-context.sh
 
 # Switch to the new minimal-permission context
-kubectl config use-context vagrant
+kubectl config use-context errant
 
 # Verify forbidden permissions (expected: no)
 kubectl get pods
@@ -851,9 +816,9 @@ echo ""
 kubectl get configmap -n default
 kubectl get configmap -n development
 
-# Inspect individual YAML files copied to vagrant home
-ls -la /home/vagrant/cka/configmaps/default/
-ls -la /home/vagrant/cka/configmaps/development/
+# Inspect individual YAML files copied to errant home
+ls -la /home/errant/cka/configmaps/default/
+ls -la /home/errant/cka/configmaps/development/
 
 # Inspect key-value properties and embedded config files
 kubectl describe configmap sample-app-config -n default
@@ -870,7 +835,7 @@ kubectl describe configmap dev-system-config -n development
 
 ```bash
 # Change to the Kustomize drill directory
-cd /home/vagrant/cka/kustomize
+cd /home/errant/cka/kustomize
 
 # Preview the base resources
 kubectl kustomize base
@@ -893,7 +858,7 @@ kubectl delete -k overlays/development
 
 ```bash
 # Change to the Helm drill directory
-cd /home/vagrant/cka/helm
+cd /home/errant/cka/helm
 
 # Deploy Kubernetes Metrics Server
 ./install-kube-metrics.sh
@@ -927,7 +892,7 @@ sudo exportfs -v
 showmount -e nfs-server.local
 
 # Run automated validation script
-cd /home/vagrant/cka/volumes
+cd /home/errant/cka/volumes
 ./test-nfs-mounts.sh
 
 # Test inline NFS Pod
@@ -952,7 +917,7 @@ kubectl get pvc nfs-storage-pvc
 
 ```bash
 # Change to the deployments drill directory
-cd /home/vagrant/cka/deployments
+cd /home/errant/cka/deployments
 
 # Run automated validation test suite
 ./test-deployments-drills.sh
@@ -966,7 +931,7 @@ cd 03-rolling-updates-rollbacks
 
 ```bash
 # Change to the pods drill directory
-cd /home/vagrant/cka/pods
+cd /home/errant/cka/pods
 
 # Run automated validation test suite
 ./test-pods-drills.sh
@@ -983,7 +948,7 @@ cd ../06-namespaces-context && ./namespace-context-drill.sh
 
 ```bash
 # Change to the networking drill directory
-cd /home/vagrant/cka/networking
+cd /home/errant/cka/networking
 
 # Run automated validation test suite
 ./test-networking-drills.sh
@@ -997,69 +962,62 @@ cd /home/vagrant/cka/networking
 ### Verify Scheduling Scenario
 
 ```bash
-cd /home/vagrant/cka/scheduling
+cd /home/errant/cka/scheduling
 ./test-scheduling-drills.sh
 ```
 
 ### Verify Workloads Advanced Scenario
 
 ```bash
-cd /home/vagrant/cka/workloads-advanced
+cd /home/errant/cka/workloads-advanced
 ./test-workloads-advanced-drills.sh
 ```
 
 ### Verify StorageClasses Scenario
 
 ```bash
-cd /home/vagrant/cka/storage-classes
+cd /home/errant/cka/storage-classes
 ./test-storage-classes-drills.sh
 ```
 
 ### Verify Cluster Troubleshooting Scenario
 
 ```bash
-cd /home/vagrant/cka/cluster-troubleshooting
+cd /home/errant/cka/cluster-troubleshooting
 ./test-cluster-troubleshooting.sh
 ```
 
 ### Verify Custom Resource Definitions Scenario
 
 ```bash
-cd /home/vagrant/cka/crds-operators
+cd /home/errant/cka/crds-operators
 ./test-crds-drills.sh
-```
-
-### Verify Chaos Troubleshooting Scenario
-
-```bash
-cd /home/vagrant/cka/chaos-troubleshooting
-./test-chaos-drills.sh
 ```
 
 ### Verify etcd Backup & Restore Scenario
 
 ```bash
-cd /home/vagrant/cka/etcd
+cd /home/errant/cka/etcd
 ./test-etcd-drills.sh
 ```
 
 ### Verify Manual Kubeadm Upgrade Drill
 
 ```bash
-cd /home/vagrant/cka/upgrade
+cd /home/errant/cka/upgrade
 ./test-upgrade-drills.sh
 ```
 
 ### Verify Speed JSONPath Scenario
 
 ```bash
-cd /home/vagrant/cka/jsonpath
+cd /home/errant/cka/jsonpath
 ./eval-jsonpath.sh
 ```
 
 ### Verify High-Availability Control Plane Scenario
 
 ```bash
-cd /home/vagrant/cka/ha-cluster
+cd /home/errant/cka/ha-cluster
 ./test-ha-drills.sh
 ```

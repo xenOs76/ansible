@@ -64,7 +64,7 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - "/home/{{ ansible_user | default('vagrant') }}/.motd"
+    - "/home/{{ ansible_user | default('errant') }}/.motd"
     - /etc/update-motd.d/99-cka-training
   tags:
     - worker

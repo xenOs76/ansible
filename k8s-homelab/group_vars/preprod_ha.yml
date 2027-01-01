@@ -1,5 +1,5 @@
 ---
-# Preprod HA specific configuration (Vagrant multi-master cluster)
+# Preprod HA specific configuration (Errant multi-master cluster)
 environment_name: "preprod-ha"
 ha_control_plane_enabled: true
 ha_control_plane_vip: "192.168.56.9"
@@ -33,7 +33,6 @@ cka_lab_scenario_workloads_advanced_enabled: false
 cka_lab_scenario_storage_classes_enabled: false
 cka_lab_scenario_cluster_troubleshooting_enabled: false
 cka_lab_scenario_crds_enabled: false
-cka_lab_scenario_chaos_troubleshooting_enabled: false
 cka_lab_scenario_etcd_enabled: false
 cka_lab_scenario_upgrade_drill_enabled: true
 cka_lab_scenario_jsonpath_enabled: false

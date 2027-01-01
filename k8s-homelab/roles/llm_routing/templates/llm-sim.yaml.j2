@@ -1,0 +1,90 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ llm_routing_namespace }}
+  labels:
+    app.kubernetes.io/part-of: ckne-llm-routing
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-sim
+  namespace: {{ llm_routing_namespace }}
+  labels:
+    app: llm-sim
+    app.kubernetes.io/part-of: ckne-llm-routing
+spec:
+  replicas: {{ llm_routing_sim_replicas }}
+  selector:
+    matchLabels:
+      app: llm-sim
+  template:
+    metadata:
+      labels:
+        app: llm-sim
+        app.kubernetes.io/part-of: ckne-llm-routing
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "{{ llm_routing_sim_port }}"
+        prometheus.io/path: "/metrics"
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: llm-sim
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: llm-sim
+          image: {{ llm_routing_sim_image }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--model"
+            - "{{ llm_routing_sim_model }}"
+            - "--port"
+            - "{{ llm_routing_sim_port }}"
+            - "--mode"
+            - "{{ llm_routing_sim_mode }}"
+            - "--enable-kvcache"
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: status.podIP
+          ports:
+            - name: http
+              containerPort: {{ llm_routing_sim_port }}
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10

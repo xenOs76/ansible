@@ -80,6 +80,6 @@ caddy_os76_apt_repo_enabled: "{{ os76_apt_repo_enabled | default(true) }}"
 caddy_os76_apt_repo: "{{ os76_apt_repo | default('deb [trusted=yes] https://repo.os76.xyz/apt stable main') }}"
 
 # Caddy status test script settings
-caddy_test_script_user: "{{ ansible_user | default('vagrant') }}"
+caddy_test_script_user: "{{ ansible_user | default('errant') }}"
 caddy_test_script_dir: "/home/{{ caddy_test_script_user }}"
 caddy_test_script_name: "check-caddy-status.sh"

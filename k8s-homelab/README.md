@@ -1,7 +1,7 @@
 # Kubernetes Homelab & Certification Lab Suite (`k8s-homelab`)
 
 Modular Ansible automation suite to bootstrap, manage, and reset multi-node Kubernetes `1.37` clusters (`kubeadm` +
-`containerd` + Cilium eBPF CNI) on Libvirt/KVM (Errant or Vagrant) and bare metal, supporting CKA, CKS, and CKNE labs.
+`containerd` + Cilium eBPF CNI) on Libvirt/KVM (Errant) and bare metal, supporting CKA, CKS, and CKNE labs.
 
 ---
 

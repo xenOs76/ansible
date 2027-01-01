@@ -78,14 +78,6 @@
     - network_policy
     - microservices
 
-- name: Execute CKS Lab Addon - Trivy Operator (trivy_operator)
-  ansible.builtin.include_tasks: addon_trivy_operator.yml
-  when: cks_lab_trivy_operator_enabled | bool
-  tags:
-    - cks_lab
-    - trivy_operator
-    - cks_addons
-
 - name: Execute CKS Lab Addon - Cilium Hubble UI (hubble_ui)
   ansible.builtin.include_tasks: addon_hubble_ui.yml
   when: cks_lab_hubble_ui_enabled | bool

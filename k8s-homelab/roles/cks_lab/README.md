@@ -104,7 +104,7 @@ Specialist (CKS) Study Guide* and the Linux Foundation / CNCF CKS Curriculum.
 - **Objective**: Implement pod-to-pod microsegmentation, zero-trust default-deny architectures, cross-tenant logical
   AND isolation, egress restrictions (DNS port 53, cloud metadata endpoint `169.254.169.254/32` protection via
   `ipBlock.except`), live eBPF drop analysis via Cilium Hubble, and static policy auditing via `kubectl-cyclonus`.
-- **Workspace**: `/home/vagrant/cks/network-policies/`.
+- **Workspace**: `/home/errant/cks/network-policies/`.
 
 ---
 
@@ -127,26 +127,15 @@ make preprod-cks-lab
 
 ## 4. On-Demand Cluster Addons (Opt-In)
 
-Both Trivy Operator and Cilium Hubble UI are **disabled by default** (`false` in `defaults/main.yml`) to keep the
-preprod VM memory footprint minimal during standard `make preprod-cks-lab` runs. Enable them on demand when needed:
+Cilium Hubble UI is **disabled by default** (`false` in `defaults/main.yml`) to keep the
+preprod VM memory footprint minimal during standard `make preprod-cks-lab` runs. Enable it on demand when needed:
 
 ```bash
 cd k8s-homelab
 
-# Install Aqua Trivy Operator via Helm (namespace: trivy-system, concurrent scan limit: 2)
-make preprod-cks-trivy-operator
-
 # Enable Cilium Hubble Relay & Hubble UI (namespace: kube-system)
 make preprod-cks-hubble-ui
-
-# Install both addons together
-make preprod-cks-addons
 ```
 
-- **Trivy Operator (`cks_lab_trivy_operator_enabled`)**: Runs a built-in Trivy Server (`ClientServer` mode) with
-  `trivy-db` cached once on a `5Gi` `nfs-csi` PVC so scan jobs reuse it without re-downloading, and stores scan
-  report artifacts on a `5Gi` `nfs-csi` PVC (`alternateReportStorage.enabled=true` at `/mnt/data/trivy-operator`).
-  Set `cks_lab_trivy_operator_alternate_report_storage_enabled=false` to store CRDs in etcd instead (`kubectl get
-  vulnerabilityreports,configauditreports,rbacassessmentreports -A`).
 - **Cilium Hubble UI (`cks_lab_hubble_ui_enabled`)**: Visualize live eBPF network flows and NetworkPolicy drops by
   running `cilium hubble ui` or `kubectl -n kube-system port-forward svc/hubble-ui 12000:80`.

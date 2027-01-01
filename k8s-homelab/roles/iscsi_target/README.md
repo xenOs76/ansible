@@ -62,7 +62,7 @@ To back LUNs with dynamic Logical Volumes rather than sparse files:
 
 ### B. Dedicated Virtual Disks / Raw Partitions
 
-To use dedicated virtual disks attached via Vagrant/Libvirt (e.g. `/dev/vdc`):
+To use dedicated virtual disks attached via Errant/Libvirt (e.g. `/dev/vdc`):
 
 ```yaml
 iscsi_target_luns:

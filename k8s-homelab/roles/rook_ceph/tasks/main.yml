@@ -145,9 +145,9 @@
 - name: Render test-ceph-storage.sh script into user home directory
   ansible.builtin.template:
     src: test-ceph-storage.sh.j2
-    dest: "/home/{{ ansible_user | default('vagrant') }}/test-ceph-storage.sh"
-    owner: "{{ ansible_user | default('vagrant') }}"
-    group: "{{ ansible_user | default('vagrant') }}"
+    dest: "/home/{{ ansible_user | default('errant') }}/test-ceph-storage.sh"
+    owner: "{{ ansible_user | default('errant') }}"
+    group: "{{ ansible_user | default('errant') }}"
     mode: "0755"
   tags:
     - ceph
@@ -156,9 +156,9 @@
 - name: Render check-ceph-status.sh diagnostic script into user home directory
   ansible.builtin.template:
     src: check-ceph-status.sh.j2
-    dest: "/home/{{ ansible_user | default('vagrant') }}/check-ceph-status.sh"
-    owner: "{{ ansible_user | default('vagrant') }}"
-    group: "{{ ansible_user | default('vagrant') }}"
+    dest: "/home/{{ ansible_user | default('errant') }}/check-ceph-status.sh"
+    owner: "{{ ansible_user | default('errant') }}"
+    group: "{{ ansible_user | default('errant') }}"
     mode: "0755"
   tags:
     - ceph

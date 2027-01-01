@@ -137,11 +137,11 @@ k8s_userns_ids_per_pod: 65536
 
 Sample validation manifests and an automated verification script are stored in internal documentation at `k8s-homelab/docs/validation/user-namespaces/`:
 
-- [`docs/validation/user-namespaces/README.md`](./validation/user-namespaces/README.md) — Usage guide and expected outcomes for all validation tests.
-- [`docs/validation/user-namespaces/01-cks28-userns-pod.yaml`](./validation/user-namespaces/01-cks28-userns-pod.yaml) — CKS-28 parity Pod (`hostUsers: false`, `supplementalGroupsPolicy: Strict`, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`).
-- [`docs/validation/user-namespaces/02-userns-volumes-pod.yaml`](./validation/user-namespaces/02-userns-volumes-pod.yaml) — Exercises `tmpfs` idmap mounts (`ConfigMap`, projected ServiceAccount token, writable `emptyDir`) under `hostUsers: false`.
-- [`docs/validation/user-namespaces/03-negative-hostnetwork-pod.yaml`](./validation/user-namespaces/03-negative-hostnetwork-pod.yaml) — Negative admission test (`hostUsers: false` + `hostNetwork: true`) that must be rejected by `kube-apiserver`.
-- [`docs/validation/user-namespaces/validate-user-namespaces.sh`](./validation/user-namespaces/validate-user-namespaces.sh) — End-to-end validation runner (checks node `runtimeHandlers`, deploys/verifies positive pods, verifies `/proc/self/uid_map` remapping and strict supplemental groups, confirms negative pod rejection, and cleans up).
+- [`docs/validation/user-namespaces/README.md`](../validation/user-namespaces/README.md) — Usage guide and expected outcomes for all validation tests.
+- [`docs/validation/user-namespaces/01-cks28-userns-pod.yaml`](../validation/user-namespaces/01-cks28-userns-pod.yaml) — CKS-28 parity Pod (`hostUsers: false`, `supplementalGroupsPolicy: Strict`, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`).
+- [`docs/validation/user-namespaces/02-userns-volumes-pod.yaml`](../validation/user-namespaces/02-userns-volumes-pod.yaml) — Exercises `tmpfs` idmap mounts (`ConfigMap`, projected ServiceAccount token, writable `emptyDir`) under `hostUsers: false`.
+- [`docs/validation/user-namespaces/03-negative-hostnetwork-pod.yaml`](../validation/user-namespaces/03-negative-hostnetwork-pod.yaml) — Negative admission test (`hostUsers: false` + `hostNetwork: true`) that must be rejected by `kube-apiserver`.
+- [`docs/validation/user-namespaces/validate-user-namespaces.sh`](../validation/user-namespaces/validate-user-namespaces.sh) — End-to-end validation runner (checks node `runtimeHandlers`, deploys/verifies positive pods, verifies `/proc/self/uid_map` remapping and strict supplemental groups, confirms negative pod rejection, and cleans up).
 
 ---
 

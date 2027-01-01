@@ -114,7 +114,7 @@ make preprod-ceph-status
 ./scripts/check-ceph-status.sh --toolbox
 
 # On the control plane node:
-/home/vagrant/check-ceph-status.sh
+/home/errant/check-ceph-status.sh
 ```
 
 The script inspects:
@@ -132,10 +132,10 @@ Run the storage verification script from the control plane:
 
 ```bash
 # Run all tests (RBD, CephFS, and NFS):
-/home/vagrant/test-ceph-storage.sh
+/home/errant/test-ceph-storage.sh
 
 # Or test individual storage modes:
-/home/vagrant/test-ceph-storage.sh --rbd
-/home/vagrant/test-ceph-storage.sh --cephfs
-/home/vagrant/test-ceph-storage.sh --nfs
+/home/errant/test-ceph-storage.sh --rbd
+/home/errant/test-ceph-storage.sh --cephfs
+/home/errant/test-ceph-storage.sh --nfs
 ```

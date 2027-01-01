@@ -20,7 +20,7 @@
 #      c. Restarts kube-apiserver static Pod by cycling its manifest.
 #      d. Waits for /livez health probe to report 'ok'.
 #   4. Propagates the updated /etc/kubernetes/admin.conf to the home directories
-#      of the active SSH user ($SUDO_USER), vagrant, and root.
+#      of the active SSH user ($SUDO_USER), errant, and root.
 # ==============================================================================
 set -euo pipefail
 
@@ -36,7 +36,7 @@ fi
 
 # Function to propagate admin.conf to the home of target users
 propagate_kubeconfig() {
-  local candidate_users=("root" "vagrant")
+  local candidate_users=("root" "errant")
   if [[ -n "${SUDO_USER:-}" ]]; then
     candidate_users+=("${SUDO_USER}")
   fi
@@ -67,11 +67,11 @@ propagate_kubeconfig() {
     fi
   done
 
-  # Export to /vagrant if mounted and writable
-  if [[ -d "/vagrant" && -w "/vagrant" && -f "${ADMIN_CONF}" ]]; then
-    if ! cmp -s "${ADMIN_CONF}" "/vagrant/admin.conf" 2>/dev/null; then
-      cp -f "${ADMIN_CONF}" /vagrant/admin.conf 2>/dev/null || true
-      chmod 0644 /vagrant/admin.conf 2>/dev/null || true
+  # Export to /errant if mounted and writable
+  if [[ -d "/errant" && -w "/errant" && -f "${ADMIN_CONF}" ]]; then
+    if ! cmp -s "${ADMIN_CONF}" "/errant/admin.conf" 2>/dev/null; then
+      cp -f "${ADMIN_CONF}" /errant/admin.conf 2>/dev/null || true
+      chmod 0644 /errant/admin.conf 2>/dev/null || true
     fi
   fi
 }

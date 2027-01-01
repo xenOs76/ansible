@@ -76,8 +76,8 @@
   ansible.builtin.file:
     path: "{{ cka_lab_base_dir }}"
     state: directory
-    owner: "{{ ansible_user | default('vagrant') }}"
-    group: "{{ ansible_user | default('vagrant') }}"
+    owner: "{{ ansible_user | default('errant') }}"
+    group: "{{ ansible_user | default('errant') }}"
     mode: "0755"
   tags:
     - cka_lab
@@ -117,8 +117,8 @@
 - name: Ensure correct ownership of CKA lab files
   ansible.builtin.file:
     path: "{{ cka_lab_base_dir }}"
-    owner: "{{ ansible_user | default('vagrant') }}"
-    group: "{{ ansible_user | default('vagrant') }}"
+    owner: "{{ ansible_user | default('errant') }}"
+    group: "{{ ansible_user | default('errant') }}"
     recurse: true
   tags:
     - cka_lab

@@ -1,0 +1,15 @@
+---
+llm_routing_enabled: false
+llm_routing_namespace: "llm-routing-lab"
+llm_routing_manifests_dir: "/etc/kubernetes/manifests/llm-routing"
+llm_routing_istio_version: "1.32.2"
+llm_routing_gateway_class_name: "istio"
+llm_routing_gaie_crd_version: "v1.6.2"
+llm_routing_epp_image: "ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0"
+llm_routing_sim_image: "ghcr.io/llm-d/llm-d-inference-sim:v1.1.0"
+llm_routing_sim_model: "Qwen/Qwen3-32B"
+llm_routing_sim_replicas: 2
+llm_routing_sim_port: 8000
+llm_routing_sim_mode: "random"
+llm_routing_epp_failure_mode: "FailOpen"
+llm_routing_wait_timeout: "180s"

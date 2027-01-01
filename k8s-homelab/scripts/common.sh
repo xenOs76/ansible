@@ -6,14 +6,14 @@
 #          binaries (kubeadm, kubelet, kubectl), kernel networking, and swap disable.
 #
 # Context:
-#   Executed inside all Vagrant nodes (control-plane and workers) during VM
-#   initialization (Vagrantfile provisioner) or for manual bare-metal/VM
+#   Executed inside all Errant nodes (control-plane and workers) during VM
+#   initialization (Errantfile provisioner) or for manual bare-metal/VM
 #   staging prior to 'kubeadm init' / 'kubeadm join'. Requires root/sudo.
 #
 # Usage:
-#   sudo /vagrant/scripts/common.sh
+#   sudo /errant/scripts/common.sh
 #   # Or with explicit Kubernetes version:
-#   sudo K8S_VERSION="1.36.0-1.1" /vagrant/scripts/common.sh
+#   sudo K8S_VERSION="1.36.0-1.1" /errant/scripts/common.sh
 #
 # Environment Variables:
 #   K8S_VERSION - Pinned package version for kubeadm, kubelet, and kubectl.
@@ -111,7 +111,7 @@ CNI_PLUGINS_URL="https://github.com/containernetworking/plugins/releases/downloa
 wget -q "$CNI_PLUGINS_URL" -O "/tmp/cni-plugins.tgz"
 mkdir -p /opt/cni/bin
 tar -xzf "/tmp/cni-plugins.tgz" -C /opt/cni/bin
-rm -f "/tmp/cni-plugins.tgz" /home/vagrant/cni-plugins-*.tgz* 2>/dev/null || true
+rm -f "/tmp/cni-plugins.tgz" /home/errant/cni-plugins-*.tgz* 2>/dev/null || true
 sudo systemctl restart containerd
 
 # ------------------------------------------------------------------------------

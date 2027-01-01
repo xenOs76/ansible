@@ -10,7 +10,7 @@
 #   Does not reset the cluster, drain nodes, or drop pod-to-pod networking.
 #
 # Usage:
-#   /home/vagrant/cni-enable-ingress-gateway.sh
+#   /home/errant/cni-enable-ingress-gateway.sh
 #   # Or directly from the repo:
 #   ./scripts/cni-enable-ingress-gateway.sh
 #

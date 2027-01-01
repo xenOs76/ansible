@@ -94,11 +94,11 @@ cilium_encryption_type: "wireguard"
 # User config for kubeconfig setup
 cluster_admin_users:
   - root
-  - "{{ ansible_user | default('vagrant') }}"
+  - "{{ ansible_user | default('errant') }}"
 
 # Inter-node /etc/hosts and passwordless SSH across cluster nodes (disabled in prod.yml)
 common_inter_node_ssh_enabled: true
-common_inter_node_ssh_user: "{{ ansible_user | default('vagrant') }}"
+common_inter_node_ssh_user: "{{ ansible_user | default('errant') }}"
 common_inter_node_ssh_key_path: "/home/{{ common_inter_node_ssh_user }}/.ssh/id_ed25519_k8s_cluster"
 
 # Default system editor configuration
@@ -273,3 +273,15 @@ fc_san_luns:
     name: "lun2.img"
     size: "1024M"
     description: "Dynamic expansion and reclaim disaster recovery LUN"
+
+# CKNE LLM-Aware Kubernetes Routing Lab (Istio Gateway + GAIE InferencePool + llm-d)
+llm_routing_enabled: false
+llm_routing_namespace: "llm-routing-lab"
+llm_routing_istio_version: "1.32.2"
+llm_routing_gateway_class_name: "istio"
+llm_routing_gaie_crd_version: "v1.6.2"
+llm_routing_epp_image: "ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0"
+llm_routing_sim_image: "ghcr.io/llm-d/llm-d-inference-sim:v1.1.0"
+llm_routing_sim_model: "Qwen/Qwen3-32B"
+llm_routing_sim_replicas: 2
+llm_routing_epp_failure_mode: "FailOpen"

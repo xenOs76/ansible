@@ -1,0 +1,8 @@
+---
+- name: Deploy CKNE LLM-Aware Kubernetes Routing Lab
+  hosts: control_plane[0]
+  become: true
+  roles:
+    - role: llm_routing
+  tags:
+    - llm_routing
